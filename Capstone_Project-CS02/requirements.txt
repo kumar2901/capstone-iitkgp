@@ -1,0 +1,15 @@
+# Orchestration (LangChain) + provider integrations
+langchain-core
+langchain-ollama
+langchain-groq
+langchain-openai
+langchain-huggingface
+# Document loading (LlamaIndex) + parsers for PDF / DOCX
+llama-index-core
+llama-index-readers-file
+pypdf
+docx2txt
+# Schemas / validation
+pydantic>=2
+# Tests (dev only, not submitted)
+pytest

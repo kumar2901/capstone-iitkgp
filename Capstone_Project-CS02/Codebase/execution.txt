@@ -1,0 +1,29 @@
+# Run from inside the Codebase directory (activate your virtual environment first).
+# Default provider is Ollama (local). Make sure `ollama serve` is running and models are pulled.
+
+# 1) Rank all CVs against a job description
+python main.py --cvs ./cvs --jd ./jd.txt --output ./output
+
+# 2) Single CV scored against a JD
+python main.py --cvs ./cvs/candidate_alice.txt --jd ./jd.txt
+
+# 3) Interactive mode: filter, adjust, re-rank
+python main.py --cvs ./cvs --jd ./jd.txt --interactive
+
+# 4) Other providers (API key via environment variable or --api-key)
+export GROQ_API_KEY="<your-key>"
+python main.py --cvs ./cvs --jd ./jd.txt --provider groq --output ./output
+export OPENAI_API_KEY="<your-key>"
+python main.py --cvs ./cvs --jd ./jd.txt --provider openai
+
+# 5) Override models per stage
+python main.py --cvs ./cvs --jd ./jd.txt --extract-model gemma3:1b --score-model llama3.2:3b
+
+# 6) Adjust LLM vs keyword weighting (default 0.7 LLM, 0.3 keyword)
+python main.py --cvs ./cvs --jd ./jd.txt --provider groq --llm-weight 0.5
+
+# 7) List available models for your provider/key
+python main.py --provider groq --list-models
+
+# 8) Top-N only and minimum score filter
+python main.py --cvs ./cvs --jd ./jd.txt --top 3 --min-score 50

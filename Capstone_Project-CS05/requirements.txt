@@ -1,0 +1,16 @@
+# Video processing
+opencv-python
+numpy
+# LLM orchestration
+langchain-core
+langchain-ollama
+langchain-groq
+langchain-openai
+# Groq client (for vision API direct calls)
+groq
+# Schemas
+pydantic>=2
+# Tests (dev only)
+pytest
+# NOTE: TimeSformer is optional (--use-timesformer). Install separately:
+#   pip install torch torchvision timm transformers

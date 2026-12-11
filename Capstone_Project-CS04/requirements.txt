@@ -1,0 +1,14 @@
+# Text LLM orchestration
+langchain-core
+langchain-ollama
+langchain-groq
+langchain-openai
+langchain-huggingface
+# Ollama Python client (for vision model image input)
+ollama
+# Image loading
+Pillow
+# Schemas / validation
+pydantic>=2
+# Tests (dev only, not submitted)
+pytest

@@ -1,0 +1,14 @@
+# Text LLM orchestration (prompt enhancement)
+langchain-core
+langchain-ollama
+langchain-groq
+langchain-openai
+langchain-huggingface
+# Image generation via HuggingFace Inference API
+requests
+# Image compositing (resize, text overlay, logo)
+Pillow
+# Schemas / validation
+pydantic>=2
+# Tests (dev only, not submitted)
+pytest

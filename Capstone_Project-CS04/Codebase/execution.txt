@@ -1,0 +1,24 @@
+# Run from inside the Codebase directory (activate your virtual environment first).
+# Requires: GROQ_API_KEY for both vision and text LLMs.
+
+# 1) Interactive chat with a pneumonia X-ray + patient notes
+export GROQ_API_KEY="<your-key>"
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq --vision-model qwen/qwen3.8-27b
+
+# 2) Interactive chat with a brain MRI + patient notes
+python main.py --image ./data/mri_s1.jpg --text ./data/patient_mri.txt --provider groq --vision-model qwen/qwen3.8-27b
+
+# 3) Text-only medical conversation (no image)
+python main.py --text ./data/patient_notes.txt --provider groq
+
+# 4) Single question (non-interactive), prints answer and exits
+python main.py --image ./data/pneumonia_s1.jpeg --question 'What abnormalities do you see in this X-ray?' --provider groq --vision-model qwen/qwen3.8-27b
+
+# 5) Use Ollama for both text and vision (fully local, no API key)
+python main.py --image ./data/pneumonia_s1.jpeg --provider ollama --vision-model llava
+
+# 6) Override text model
+python main.py --image ./data/mri_s1.jpg --provider groq --text-model openai/gpt-oss-120b --vision-model qwen/qwen3.8-27b
+
+# 7) Save conversation to file
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq --vision-model qwen/qwen3.8-27b --save-chat ./output/conversation.json

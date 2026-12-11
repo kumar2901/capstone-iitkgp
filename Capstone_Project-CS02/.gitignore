@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
+# Input/output data must NOT be submitted (instruction 6c)
+Codebase/cvs/
+Codebase/output/
+Codebase/jd*

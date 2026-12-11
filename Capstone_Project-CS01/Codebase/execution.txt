@@ -1,0 +1,20 @@
+# Run from inside the Codebase directory (activate your virtual environment first).
+# Default provider is Ollama (local). Make sure `ollama serve` is running and models are pulled.
+
+# 1) Single CV -> tailored CV (DOCX + PDF) with job description
+python main.py --input ./input/rajesh_cv.txt --jd ./jd/walmart-staff-swe.txt --output ./output
+
+# 2) Folder of CVs tailored to a job description
+python main.py --input ./input --output ./output --jd ./jd/walmart-staff-swe.txt
+
+# 3) Interactive review/refinement loop
+python main.py --input ./input/senior_engineer.txt --jd ./jd/walmart-staff-swe.txt --output ./output --review
+
+# 4) Other providers (API key via environment variable or --api-key)
+export GROQ_API_KEY="<your-key>"
+python main.py --input ./input/rajesh_cv.txt --jd ./jd/walmart-staff-swe.txt --output ./output --provider groq
+export OPENAI_API_KEY="<your-key>"
+python main.py --input ./input/rajesh_cv.txt --output ./output --provider openai
+
+# 5) Override models per stage
+python main.py --input ./input --extract-model gemma3:1b --tailor-model llama3.2:3b

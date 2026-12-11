@@ -1,0 +1,27 @@
+# Run from inside the Codebase directory (activate your virtual environment first).
+# Requires: GROQ_API_KEY for both vision and text LLMs.
+
+# 1) Generate commentary from a tackle clip
+export GROQ_API_KEY="<your-key>"
+python main.py --video ./data/tackle_8.avi --output ./output --provider groq
+
+# 2) Generate commentary from a scoring clip (scene-change detection captures rapid action)
+python main.py --video ./data/scoring_94.avi --output ./output --provider groq
+
+# 3) Specify the sport for better commentary style
+python main.py --video ./data/Red_Card67.avi --sport football --output ./output --provider groq
+
+# 4) Adjust frame extraction interval (default 5 seconds)
+python main.py --video ./data/scoring_95.avi --interval 2 --output ./output --provider groq
+
+# 5) Override models
+python main.py --video ./data/tackle_9.avi --vision-model qwen/qwen3.8-27b --text-model openai/gpt-oss-120b --output ./output
+
+# 6) Enable TimeSformer action classification (requires torch, optional)
+python main.py --video ./data/scoring_94.avi --use-timesformer --output ./output --provider groq
+
+# 7) Save commentary as JSON (with per-frame descriptions)
+python main.py --video ./data/tackle_8.avi --output ./output --format json --provider groq
+
+# 8) List available Groq models
+python main.py --list-models --provider groq
