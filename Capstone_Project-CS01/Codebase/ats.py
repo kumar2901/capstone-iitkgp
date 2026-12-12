@@ -1,6 +1,7 @@
 """Deterministic ATS check: keyword match between the resume and the job description (no LLM)."""
 import re
 
+from document_loader import normalize_text
 from schemas import JobDescription, ResumeData
 
 # Common synonyms/equivalences in tech resumes. If the JD says the key, the resume
@@ -9,14 +10,12 @@ SYNONYMS = {
     "caching": ["redis", "memcached", "cache"],
     "redis": ["caching", "cache"],
     "event-driven": ["kafka", "event driven", "event-streaming", "message queue"],
-    "event‑driven": ["kafka", "event driven", "event-driven"],
     "performance tuning": ["performance optimization", "jvm tuning", "latency reduction"],
     "performance optimization": ["performance tuning", "jvm tuning"],
     "incident management": ["incident response", "production incidents", "on-call"],
     "slos": ["slo", "service level objectives"],
     "slis": ["sli", "service level indicators"],
-    "high-throughput": ["high throughput", "high‑throughput"],
-    "high‑throughput": ["high-throughput", "high throughput"],
+    "high-throughput": ["high throughput"],
     "restful apis": ["rest api", "rest apis", "restful"],
     "rest": ["restful", "rest api"],
     "nosql": ["cosmos db", "mongodb", "dynamodb", "cosmosdb"],
@@ -26,15 +25,12 @@ SYNONYMS = {
     "hallucination prevention": ["hallucination", "fact-locking", "grounding"],
     "semantic search": ["rag", "retrieval", "vector search"],
     "model-routing": ["model routing", "agent routing"],
-    "model‑routing": ["model-routing", "model routing"],
 }
 
 
 def _normalize(text: str) -> str:
-    """Normalize unicode dashes, special chars for matching."""
-    # Replace various unicode dashes with ASCII hyphen
-    text = text.replace("‑", "-").replace("‐", "-").replace("–", "-").replace("—", "-")
-    return text.lower()
+    """Case-insensitive, unicode-safe form for matching (ligatures/dashes folded, lowercased)."""
+    return normalize_text(text).lower()
 
 
 def resume_text(resume: ResumeData) -> str:

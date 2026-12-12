@@ -15,8 +15,10 @@ EXTRACT_PROMPT = ChatPromptTemplate.from_messages([
      "2) You MUST populate the 'skills' list with ALL technical skills mentioned anywhere in the text "
      "(languages, frameworks, databases, tools, cloud platforms, methodologies).\n"
      "3) You MUST populate 'education' with degree, institution, year.\n"
-     "4) Use ONLY information present in the text. Never invent anything.\n"
-     "5) Output ONLY valid JSON, no other text, no markdown fences, no explanations.\n"
+     "4) Section headings may be in ANY case or wording (SKILLS, Skills, Technical Skills, "
+     "EXPERIENCE, Work History...). Treat them the same.\n"
+     "5) Use ONLY information present in the text. Never invent anything.\n"
+     "6) Output ONLY valid JSON, no other text, no markdown fences, no explanations.\n"
      "{format_instructions}"),
     ("human", "Extract all fields from this resume. Pay special attention to experience and skills.\n\n"
               "TEXT:\n{text}\n\n{error_hint}"),

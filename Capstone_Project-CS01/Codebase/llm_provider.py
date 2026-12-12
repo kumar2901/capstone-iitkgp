@@ -2,6 +2,11 @@
 from langchain_core.language_models.chat_models import BaseChatModel
 
 
+# Groq free tier has low per-minute token limits; the SDK waits for the server's retry-after
+# on 429 before retrying, so a few extra retries turn rate-limit errors into short pauses.
+GROQ_MAX_RETRIES = 6
+
+
 def get_llm(provider: str, model: str, api_key: str | None, temperature: float = 0.2) -> BaseChatModel:
     """Build a chat model for `provider` (ollama | groq | openai | huggingface).
 
@@ -16,7 +21,7 @@ def get_llm(provider: str, model: str, api_key: str | None, temperature: float =
         from langchain_groq import ChatGroq
         # Reasoning models (gpt-oss-*) emit <think> blocks that consume tokens.
         # max_tokens must be large enough for thinking + full JSON output.
-        return ChatGroq(model=model, temperature=temperature, api_key=api_key, max_tokens=8192)
+        return ChatGroq(model=model, temperature=temperature, api_key=api_key, max_retries=GROQ_MAX_RETRIES, max_tokens=4096)
     if provider == "openai":
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=model, temperature=temperature, api_key=api_key)

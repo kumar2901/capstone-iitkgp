@@ -7,7 +7,14 @@ Pipeline: `load file → extract (LLM 1) → [parse job description (LLM 1) → 
 
 - **LLM 1 (extract / job-description parsing):** small, fast model (default Ollama `gemma3:1b`)
 - **LLM 2 (tailor / refine):** stronger writing model (default Ollama `llama3.2:3b`)
-- **Providers:** Ollama (default), Groq, OpenAI, HuggingFace (hosted)
+- **Providers:** **Ollama is the default** (local, free, no API key). `--provider groq`, `--provider openai` or
+  `--provider huggingface` switch to a hosted API; the key comes from the environment variable or `--api-key`.
+- **Robust parsing:** CV parsing is case-insensitive (file extensions `.PDF`/`.Docx`/`.TXT`, section headings in any
+  case/wording, keyword matching ignores case) and all text is unicode-normalised (PDF ligatures such as `ﬁ`/`ﬂ` fixed,
+  dashes and smart quotes folded to ASCII).
+- **Accuracy:** synonym-aware ATS score (e.g. `caching` matches `redis`) and fact-locking (contact, education,
+  achievements, companies, titles and dates are restored from the original after the LLM rewrites; rewritten text
+  containing numbers that are not in the original CV is rejected).
 
 Build steps for the code are in `IMPLEMENTATION_GUIDE.md`.
 
@@ -27,17 +34,19 @@ All commands below are run from the `Codebase/` folder: `cd Codebase`.
 
 | What | Required | Formats | Where to put it |
 |------|----------|---------|-----------------|
-| Candidate profile / existing CV | yes | `.txt` (free-form notes), `.pdf`, `.docx` (text, not scanned images) | `Codebase/input/` (one file per person) |
-| Job description | no (needed for tailoring + ATS score) | `.txt`, `.pdf`, `.docx` | `Codebase/jd/` (or `Codebase/jd.txt`) — **never inside `input/`**, or it is treated as a candidate |
+| Candidate profile / existing CV | yes | `.txt` (free-form notes), `.pdf`, `.docx` (text, not scanned images); extension case does not matter | `Codebase/input/` (one file per person) |
+| Job description | no (needed for tailoring + ATS score) | `.txt`, `.pdf`, `.docx` | `Codebase/jd/` — **never inside `input/`**, or it is treated as a candidate |
 
 ```
 Codebase/
-  input/   sample_profile.txt        <- candidates only
-  jd/      sample-job-description.pdf, ...   <- job descriptions only
-  output/                            <- generated CVs appear here
+  input/   rajesh_cv.txt, senior_engineer.txt   <- candidates only
+  jd/      walmart-staff-swe.txt                <- job descriptions only
+  output/                                       <- generated CVs appear here
 ```
 A good profile contains: name and contact, education (degree, institution, year), each job (title, company, dates, what
-you did), skills, projects, achievements. A fictional sample is included: `input/sample_profile.txt`.
+you did), skills, projects, achievements. Section headings may be in any case or wording (`SKILLS`, `Technical Skills`,
+...). Up to 10,000 characters of each profile are sent to the extraction model (`MAX_INPUT_CHARS` in `config.py`).
+Two samples are included: `input/rajesh_cv.txt` and `input/senior_engineer.txt`.
 
 More test data (local testing only, never submitted):
 - Job postings: copy any public posting into a `.txt`, or save the page as PDF.
@@ -52,42 +61,53 @@ More test data (local testing only, never submitted):
 ```bash
 brew install ollama                # or download from https://ollama.com/download
 ollama serve                       # keep running (skip if the Ollama app is already open)
-ollama pull gemma3:1b
-ollama pull llama3.2:3b
+ollama pull gemma3:1b              # extract / JD parsing
+ollama pull llama3.2:3b            # tailor / refine
 cd Codebase
-python main.py --input ./input --jd ./jd/sample-job-description.pdf --review
+
+# 1) Single CV -> tailored CV (DOCX + PDF) with job description
+python main.py --input ./input/rajesh_cv.txt --jd ./jd/walmart-staff-swe.txt --output ./output
+
+# 2) Folder of CVs tailored to a job description
+python main.py --input ./input --output ./output --jd ./jd/walmart-staff-swe.txt
+
+# 3) Interactive review/refinement loop
+python main.py --input ./input/senior_engineer.txt --jd ./jd/walmart-staff-swe.txt --output ./output --review
+
+# 5) Override models per stage
+python main.py --input ./input --extract-model gemma3:1b --tailor-model llama3.2:3b
 ```
+(Numbering follows `Codebase/execution.txt`; step 4 is the hosted providers below.)
 
 ### Option B: Groq (hosted, free tier, needs key)
 1. Create a key at https://console.groq.com/keys. Never paste it into code, chat or git.
-2. Set it for this terminal session only:
+2. Set it for this terminal session only (or pass `--api-key <your-key>`):
    ```bash
-   export GROQ_API_KEY="<your key>"
+   export GROQ_API_KEY="<your-key>"
    ```
-3. **Check which models your account can use** (access differs per account; a wrong name gives HTTP 404
-   `model_not_found`):
+3. Optional: check which models your account can use (a wrong name gives HTTP 404 `model_not_found`):
    ```bash
    python main.py --provider groq --list-models
    ```
-4. Run with two different models from that list (small one for extraction, larger one for tailoring):
+4. Run (defaults: `openai/gpt-oss-20b` for extraction, `openai/gpt-oss-120b` for tailoring):
    ```bash
-   python main.py --input ./input --jd ./jd/sample-job-description.pdf --provider groq \
-     --extract-model <small-model-id> --tailor-model <larger-model-id> --review
+   python main.py --input ./input/rajesh_cv.txt --jd ./jd/walmart-staff-swe.txt --output ./output --provider groq
    ```
-   Example: `--extract-model openai/gpt-oss-20b --tailor-model openai/gpt-oss-120b` (use only if your list shows them).
-   Built-in defaults (`llama-3.1-8b-instant` / `llama-3.3-70b-versatile`) are used when the flags are omitted, but
-   they may not exist for your account.
+
+**Groq free tier:** the limit is 8,000 tokens per minute, so occasional `429` (rate limit) / `413` (request too large)
+responses followed by automatic retries are expected; the run continues after the wait. `max_tokens` is 4096 so the
+reasoning models have room for thinking plus the full JSON output.
 
 ### Option C: OpenAI
 ```bash
-export OPENAI_API_KEY="<your key>"
-python main.py --input ./input --provider openai --tailor-model <a second model id>
+export OPENAI_API_KEY="<your-key>"
+python main.py --input ./input/rajesh_cv.txt --output ./output --provider openai
 ```
-(Default uses `gpt-4o-mini` for both stages; pass a second model to use two distinct LLMs.)
+(Defaults: `gpt-4o-mini` for extraction, `gpt-4o` for tailoring; override with `--extract-model` / `--tailor-model`.)
 
 ### Option D: HuggingFace (hosted Inference API)
 ```bash
-export HUGGINGFACEHUB_API_TOKEN="<your token>"
+export HUGGINGFACEHUB_API_TOKEN="<your-key>"
 python main.py --input ./input --provider huggingface
 ```
 Gemma and Llama on HuggingFace are gated: accept the licence on each model page first.
@@ -115,13 +135,20 @@ Default models per provider (`Codebase/config.py`; names change, verify with the
 | Provider | Extract | Tailor | Key variable |
 |----------|---------|--------|--------------|
 | ollama | `gemma3:1b` | `llama3.2:3b` | none |
-| groq | `llama-3.1-8b-instant` | `llama-3.3-70b-versatile` | `GROQ_API_KEY` |
-| openai | `gpt-4o-mini` | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| groq | `openai/gpt-oss-20b` | `openai/gpt-oss-120b` | `GROQ_API_KEY` |
+| openai | `gpt-4o-mini` | `gpt-4o` | `OPENAI_API_KEY` |
 | huggingface | `google/gemma-3-1b-it` | `meta-llama/Llama-3.2-3B-Instruct` | `HUGGINGFACEHUB_API_TOKEN` |
 
 ## 5. Output
 For each input file: `output/<name>_CV.docx` and `output/<name>_CV.pdf`.
-With `--jd`, the terminal also prints the ATS keyword score **before and after** tailoring.
+With `--jd`, the terminal also prints the ATS keyword score **before and after** tailoring. The score is
+case-insensitive and synonym-aware (e.g. `restful apis` matches `rest api`, `nosql` matches `mongodb`). After tailoring
+or polishing, fact-locking (`lock_facts` in `tailor.py`) restores contact details, education, achievements and each
+job's company/title/dates from the extracted original (rewritten jobs are matched to the originals by company + title;
+invented jobs are dropped, missing ones restored). Rewritten job bullets, summary sentences and project descriptions are
+kept only if every number in them exists in the original CV; otherwise the original text is kept, and the number of
+rejected items is logged. Skills are kept only if supported by the original CV text and are de-duplicated
+case-insensitively.
 
 ## 6. Review mode (`--review`)
 Add `--review` and, after the CV is generated for each file, you get a `review>` prompt. Nothing is written to disk
@@ -176,7 +203,7 @@ Tips:
 ### 6.4 `edit` examples
 ```
 edit summary make it shorter and mention Python and SQL
-edit experience emphasise API design and testing in the Finlytics bullets
+edit experience emphasise API design and testing in the most recent role
 edit skills move cloud and database skills first
 edit projects rewrite the descriptions in one concise line each
 edit achievements keep the three most relevant
@@ -204,7 +231,7 @@ candidate would be inaccurate, so use the "missing" list to spot real gaps, not 
 
 ## 7. Tests (optional, not submitted)
 ```bash
-cd Capstone_Project-CS01 && pytest -q      # offline, uses fake LLMs
+cd Capstone_Project-CS01 && pytest -q      # 11 tests in tests/, offline, uses fake LLMs
 ```
 
 ## 8. Troubleshooting
@@ -212,7 +239,7 @@ cd Capstone_Project-CS01 && pytest -q      # offline, uses fake LLMs
 |---------|-----|
 | `Missing key: pass --api-key or export GROQ_API_KEY` | run `export GROQ_API_KEY="..."` in the same terminal |
 | `404 model_not_found` | model not available to your account; run `--list-models` and use one of those |
-| `429` / rate limit | wait a minute and re-run, or process fewer files |
+| `429` / `413` (Groq) | free tier is 8,000 tokens/minute; retries are automatic, otherwise wait a minute and re-run or process fewer files |
 | `Connection refused` (Ollama) | start `ollama serve` |
 | Ollama `model not found` | `ollama pull <name>` |
 | `invalid output after N attempts` | raise `--retries 5`, or use a larger `--extract-model` |

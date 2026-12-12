@@ -14,7 +14,7 @@ DEFAULT_MODELS = {
     "ollama":      {"extract": "gemma3:1b",            "tailor": "llama3.2:3b"},
     # Groq: smaller model for extraction, larger for tailoring/rewriting.
     "groq":        {"extract": "openai/gpt-oss-20b",   "tailor": "openai/gpt-oss-120b"},
-    "openai":      {"extract": "gpt-4o-mini",          "tailor": "gpt-4o-mini"},
+    "openai":      {"extract": "gpt-4o-mini",          "tailor": "gpt-4o"},       # 2 distinct LLMs
     "huggingface": {"extract": "google/gemma-3-1b-it", "tailor": "meta-llama/Llama-3.2-3B-Instruct"},
 }
 
