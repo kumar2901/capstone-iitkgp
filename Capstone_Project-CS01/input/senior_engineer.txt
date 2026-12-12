@@ -1,0 +1,50 @@
+ALEX CHEN
+Senior Software Engineer | Cloud & Backend Systems
+San Francisco, CA | alex.chen@email.com | (555) 123-4567 | linkedin.com/in/alexchen
+
+SUMMARY
+Senior software engineer with 8+ years building high-throughput distributed systems in Java and Python.
+Led migration of monolithic payment platform to microservices on Kubernetes, reducing latency by 60%.
+Passionate about clean architecture, mentoring junior engineers, and delivering reliable systems at scale.
+
+PROFESSIONAL EXPERIENCE
+
+Senior Software Engineer                                    2020 – Present
+PayScale Inc., San Francisco
+- Designed and built event-driven microservices processing 500K+ transactions/day using Java, Spring Boot and Kafka
+- Led Kubernetes migration: containerised 12 services with Docker, deployed on Azure AKS with Helm charts
+- Built RESTful APIs serving 10M+ requests/day with <50ms p99 latency; integrated Redis caching layer
+- Established CI/CD pipelines using GitHub Actions, achieving 15-minute deploy cycles
+- Mentored 4 junior engineers; led weekly architecture reviews and design discussions
+- Implemented comprehensive monitoring with Prometheus, Grafana and Splunk dashboards
+- Wrote JUnit and Mockito test suites achieving 85%+ code coverage across all services
+- Tuned JVM garbage collection and thread pools, reducing p99 latency by 40%
+
+Software Engineer                                           2017 – 2020
+DataFlow Corp., Seattle
+- Built real-time data pipelines with Apache Spark and Kafka processing 2TB/day
+- Developed Python microservices with Flask, deployed on AWS ECS with Docker
+- Implemented NoSQL data models in MongoDB and DynamoDB for high-write workloads
+- Created automated integration test suites reducing regression bugs by 65%
+
+Junior Developer                                            2015 – 2017
+TechStart LLC., Austin
+- Built REST APIs in Java Spring Boot for e-commerce platform
+- Wrote SQL queries and stored procedures for MySQL and Oracle databases
+- Participated in Agile/Scrum ceremonies and contributed to sprint planning
+
+SKILLS
+Languages: Java, Python, SQL
+Frameworks: Spring Boot, Spring Security, Flask, JUnit, Mockito
+Data & Messaging: Kafka, Spark, Redis, RabbitMQ
+Databases: MySQL, Oracle, MongoDB, DynamoDB, CosmosDB, NoSQL
+Cloud & DevOps: Azure, AWS, Docker, Kubernetes, Helm, CI/CD, GitHub Actions
+Monitoring: Prometheus, Grafana, Splunk
+AI/ML: LangChain, RAG, LLMs, OpenAI API
+
+EDUCATION
+B.S. Computer Science — Stanford University, 2015
+
+CERTIFICATIONS
+AWS Solutions Architect Associate
+Azure Developer Associate
