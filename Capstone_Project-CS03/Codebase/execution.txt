@@ -1,42 +1,46 @@
 # Run from inside the Codebase directory (activate your virtual environment first).
-# Requires HUGGINGFACEHUB_API_TOKEN for image generation (HF Inference API).
+# Text LLM (prompt enhancement): Ollama by default (local, `ollama serve` + `ollama pull gemma3:1b`).
+#   --provider groq / openai / huggingface switches to an API (key via env var or --api-key).
+# Image generation: OpenAI by default (gpt-image-1, auto fallback to dall-e-3) -> export OPENAI_API_KEY="<your-key>"
+#   --image-provider stability (STABILITY_API_KEY; Stability retired its image API, see example 11)
+#   or huggingface (FLUX.1-schnell, HUGGINGFACEHUB_API_TOKEN).
+export OPENAI_API_KEY="<your-key>"
 
-# 1) Basic ad: provide ad text, generate image + composite final ad
-python main.py --text "50% Off Summer Sale - Shop Now!" --output ./output
+# 1) Ad text + image advertisement template + logo (default Ollama text LLM)
+python main.py --text 'Grand Opening' --template ./assets/template.png --logo ./assets/logo.png --output ./output
 
-# 2) With a product/brand description (LLM enhances the prompt)
-python main.py --text "New wireless earbuds launch" --brand "TechPulse" --style modern --output ./output
-
-# 3) Specify ad format (preset sizes)
-python main.py --text "Holiday Special" --format instagram        # 1080x1080
-python main.py --text "Holiday Special" --format facebook-banner  # 1200x628
-python main.py --text "Holiday Special" --format story            # 1080x1920
-
-# 4) Custom size
-python main.py --text "Holiday Special" --width 1200 --height 628
-
-# 5) With a logo overlay
-python main.py --text "Grand Opening" --logo ./assets/logo.png --output ./output
-
-# 6) With a background/template image (composited behind generated visual)
-python main.py --text "Fresh Coffee" --template ./assets/template.png
-
-# 7) Generate multiple candidate images
-python main.py --text "Summer Vibes Collection" --variants 3
-
-# 8) Switch image model
-python main.py --text "Luxury Watch" --image-model stabilityai/stable-diffusion-xl-base-1.0
-
-# 9) Switch text LLM provider (for prompt enhancement)
-python main.py --text "Back to School" --provider groq
+# 2) Same with Groq for prompt enhancement, Facebook banner size (template is scaled to 1200x628)
 export GROQ_API_KEY="<your-key>"
-python main.py --text "Back to School" --provider groq
+python main.py --text 'Grand Opening' --template ./assets/template.png --logo ./assets/logo.png --format facebook-banner --provider groq --output ./output
 
-# 10) Use Ollama locally for prompt enhancement (no HF key needed for text LLM)
-python main.py --text "Fresh Juice Ad" --provider ollama
+# 3) Product/brand ad, Instagram preset (1080x1080)
+python main.py --text 'New wireless earbuds launch' --brand 'TechPulse' --style modern --provider groq --output ./output
 
-# 11) List available models
+# 4) Facebook banner preset (1200x628)
+python main.py --text '50 percent Off Summer Sale laptop' --brand 'MegaDeals' --style vibrant --format facebook-banner --provider groq --output ./output
+
+# 5) Story preset (1080x1920) or custom size
+python main.py --text 'Holiday Special' --format story --output ./output
+python main.py --text 'Holiday Special' --width 1200 --height 628 --output ./output
+
+# 6) Multiple candidate images
+python main.py --text 'Summer Vibes Collection' --variants 3 --output ./output
+
+# 7) OpenAI for both text LLM and image (gpt-image-1)
+python main.py --text 'Luxury Watch' --provider openai --image-provider openai --output ./output
+
+# 8) Skip LLM prompt enhancement (use raw text as image prompt)
+python main.py --text 'A vibrant red sports car in a desert landscape' --raw-prompt --output ./output
+
+# 9) Long ad text (wrapped and auto-shrunk to fit) with a different OpenAI image model (gpt-image-1 | dall-e-3)
+python main.py --text 'Grand Opening Sale this weekend only: 50 percent off all running shoes and free shipping on every order' --image-model dall-e-3 --provider groq --output ./output
+
+# Output files are named ad_<format>_<timestamp>_<n>.png, so earlier ads are never overwritten.
+
+# 10) List available models (groq/openai)
 python main.py --provider groq --list-models
 
-# 12) Skip LLM prompt enhancement (use raw text as image prompt)
-python main.py --text "A vibrant red sports car in a desert landscape" --raw-prompt
+# 11) Stability AI image provider (sdxl | sd1.6) -- only if Stability restores its image API
+#     (currently v2beta returns 410 endpoint_sunset and v1 returns 503; kept for reference)
+export STABILITY_API_KEY="<your-key>"
+python main.py --text 'Grand Opening' --image-provider stability --image-model sdxl --output ./output

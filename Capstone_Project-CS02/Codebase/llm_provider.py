@@ -2,11 +2,28 @@
 from langchain_core.language_models.chat_models import BaseChatModel
 
 
-def get_llm(provider: str, model: str, api_key: str | None, temperature: float = 0.2) -> BaseChatModel:
+# Groq free tier has low per-minute token limits; the SDK waits for the server's retry-after
+# on 429 before retrying, so a few extra retries turn rate-limit errors into short pauses.
+GROQ_MAX_RETRIES = 6
+
+# Groq accepts reasoning_effort only for these reasoning models; other models reject it.
+GROQ_REASONING_MODEL_PREFIX = "openai/gpt-oss"
+
+
+def _groq_reasoning_kwargs(model: str, reasoning_effort: str | None) -> dict:
+    """Return {"reasoning_effort": ...} for Groq gpt-oss models, else {} (Groq default applies)."""
+    if reasoning_effort and model.startswith(GROQ_REASONING_MODEL_PREFIX):
+        return {"reasoning_effort": reasoning_effort}
+    return {}
+
+
+def get_llm(provider: str, model: str, api_key: str | None, temperature: float = 0.2,
+            reasoning_effort: str | None = None) -> BaseChatModel:
     """Build a chat model for `provider` (ollama | groq | openai | huggingface).
 
     Imports are lazy so an unused provider package never needs to load.
     Every LLM call in this project returns JSON, so JSON mode is enabled where supported.
+    `reasoning_effort` (low | medium | high) is applied to Groq gpt-oss models only.
     """
     if provider == "ollama":
         from langchain_ollama import ChatOllama
@@ -14,7 +31,8 @@ def get_llm(provider: str, model: str, api_key: str | None, temperature: float =
         return ChatOllama(model=model, temperature=temperature, num_ctx=8192, format="json")
     if provider == "groq":
         from langchain_groq import ChatGroq
-        return ChatGroq(model=model, temperature=temperature, api_key=api_key)
+        return ChatGroq(model=model, temperature=temperature, api_key=api_key, max_retries=GROQ_MAX_RETRIES,
+                        max_tokens=4096, **_groq_reasoning_kwargs(model, reasoning_effort))
     if provider == "openai":
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=model, temperature=temperature, api_key=api_key)

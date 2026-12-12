@@ -1,3 +1,4 @@
+"""Pydantic schemas for candidate data, job requirements and scoring results."""
 from pydantic import BaseModel, Field, field_validator
 
 class _Base(BaseModel):
@@ -5,6 +6,7 @@ class _Base(BaseModel):
     @field_validator("*", mode="before")
     @classmethod
     def none_to_default(cls, v, info):
+        """Replace a null value with the field's default (e.g. [] or "")."""
         if v is None:
             return cls.model_fields[info.field_name].get_default(call_default_factory=True)
         return v
@@ -52,5 +54,10 @@ class MatchResult(_Base):
     requirement_scores: list[RequirementScore] = Field(default_factory=list)
     llm_overall: int = 0      # 0–10, LLM's holistic assessment
     explanation: str = ""      # LLM's 2-3 sentence summary of fit
-    keyword_score: float = 0.0 # deterministic keyword overlap %
-    final_score: float = 0.0   # weighted combination
+    requirement_avg: float = 0.0  # mean of per-requirement scores (0–10)
+    llm_score: float = 0.0        # blended LLM score 0–100 (requirements + overall)
+    keyword_score: float = 0.0    # deterministic keyword overlap %
+    candidate_years: float = 0.0  # years of experience extracted from the CV
+    required_years: float = 0.0   # minimum years stated in the JD
+    experience_penalty: float = 0.0  # points deducted for missing years (0 if met/unknown)
+    final_score: float = 0.0      # weighted combination minus experience penalty

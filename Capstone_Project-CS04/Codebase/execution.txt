@@ -1,24 +1,55 @@
 # Run from inside the Codebase directory (activate your virtual environment first).
-# Requires: GROQ_API_KEY for both vision and text LLMs.
+# Default provider is Ollama (local, no API key):
+#   ollama serve ; ollama pull llama3.2:3b ; ollama pull llava
+# --provider groq / openai switches BOTH the text and vision LLM to that API
+# (vision follows --provider; override with --vision-provider / --vision-model).
 
-# 1) Interactive chat with a pneumonia X-ray + patient notes
+# 1) Pediatric pneumonia X-ray + matching patient notes (default: Ollama llama3.2:3b + llava)
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt
+
+# 2) Same with Groq (text: openai/gpt-oss-20b, vision: qwen/qwen3.8-27b)
 export GROQ_API_KEY="<your-key>"
-python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq --vision-model qwen/qwen3.8-27b
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq
 
-# 2) Interactive chat with a brain MRI + patient notes
-python main.py --image ./data/mri_s1.jpg --text ./data/patient_mri.txt --provider groq --vision-model qwen/qwen3.8-27b
+# 3) Brain MRI + patient notes with Groq
+python main.py --image ./data/mri_s1.jpg --text ./data/patient_mri.txt --provider groq
 
-# 3) Text-only medical conversation (no image)
+# 4) OpenAI (text: gpt-4o-mini, vision: gpt-4o)
+export OPENAI_API_KEY="<your-key>"
+python main.py --image ./data/mri_s1.jpg --text ./data/patient_mri.txt --provider openai
+
+# 5) Text-only medical conversation (no image)
 python main.py --text ./data/patient_notes.txt --provider groq
 
-# 4) Single question (non-interactive), prints answer and exits
-python main.py --image ./data/pneumonia_s1.jpeg --question 'What abnormalities do you see in this X-ray?' --provider groq --vision-model qwen/qwen3.8-27b
+# 6) Single question (non-interactive), prints answer and exits
+python main.py --image ./data/pneumonia_s1.jpeg --question 'What abnormalities do you see in this X-ray?' --provider groq
 
-# 5) Use Ollama for both text and vision (fully local, no API key)
-python main.py --image ./data/pneumonia_s1.jpeg --provider ollama --vision-model llava
+# 7) Mix providers: Groq text LLM with local Ollama vision
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq --vision-provider ollama
 
-# 6) Override text model
+# 8) Override models
 python main.py --image ./data/mri_s1.jpg --provider groq --text-model openai/gpt-oss-120b --vision-model qwen/qwen3.8-27b
 
-# 7) Save conversation to file
-python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq --vision-model qwen/qwen3.8-27b --save-chat ./output/conversation.json
+# 9) Cross-modal consistency test: adult (62F) notes with a pediatric X-ray -> assistant should flag the mismatch
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_adult_mismatch.txt --provider groq
+
+# 10) In the chat: questions about the image (e.g. 'is there opacity in the right lung?') are re-checked by the
+#     vision model automatically; force it with: image <question>
+
+# 11) Save conversation to file (saved even if an API error or Ctrl+C ends the session)
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq --save-chat ./output/conversation.json
+
+# Privacy and triage run automatically on every --text file (before any LLM call):
+#   - identifiers (names, MRN/IDs, phone, email, address, dates, age > 89) are masked; questions too
+#   - a rule-based TRIAGE level is printed (NEWS2 for adults, WHO IMCI signs for children);
+#     type 'triage' in the chat to show it again; emergency symptoms typed in the chat are flagged
+
+# 12) De-identification + EMERGENCY triage demo (fictional record full of identifiers, text only)
+python main.py --text ./data/patient_identified.txt --provider groq
+
+# 13) DICOM image (.dcm): pixel data windowed with pydicom; only modality/body part/view/sex/age
+#     from the header reach the model (never name, ID or birth date)
+python main.py --image ./path/to/study.dcm --text ./data/patient_notes.txt --provider groq
+
+# 14) CLAHE contrast enhancement (OpenCV) before the vision model sees the image
+python main.py --image ./data/pneumonia_s1.jpeg --text ./data/patient_pneumonia.txt --provider groq --enhance

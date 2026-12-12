@@ -1,9 +1,10 @@
 """CS03 - Advertisement Creator Using Image Generation. Entry point.
 
-Pipeline: ad text → prompt enhancer (text LLM) → image generator (DALL-E/FLUX) → compositor (Pillow) → PNG
+Pipeline: ad text → prompt enhancer (text LLM) → image generator (OpenAI/Stability/FLUX) → compositor (Pillow) → PNG
 """
 import argparse
 import logging
+from datetime import datetime
 from pathlib import Path
 
 from ad_formats import get_size
@@ -37,9 +38,9 @@ def parse_args() -> argparse.Namespace:
     # Image generation provider
     ap.add_argument("--image-provider", default=DEFAULT_IMAGE_PROVIDER,
                     choices=IMAGE_PROVIDERS,
-                    help="image gen provider: stability (default, free), openai (DALL-E), huggingface (FLUX/SD)")
+                    help="image gen provider: openai (default, gpt-image-1/dall-e-3), stability (SDXL, API retired by Stability), huggingface (FLUX)")
     ap.add_argument("--image-model",
-                    help="override image model (default depends on --image-provider)")
+                    help="override image model (openai: gpt-image-1 | dall-e-3; stability: sdxl | sd1.6; huggingface: repo id)")
     ap.add_argument("--image-key", help="API key for image provider (or set env var)")
     # Text LLM provider (for prompt enhancement)
     ap.add_argument("--provider", default=DEFAULT_PROVIDER, choices=PROVIDERS,
@@ -90,19 +91,24 @@ def main() -> None:
         print(f"\nEnhanced prompt:\n{image_prompt}\n")
 
     # Step 2: Generate image(s)
-    images = generate_variants(image_prompt, image_model, image_key,
-                               a.image_provider, a.variants, a.retries)
+    try:
+        images = generate_variants(image_prompt, image_model, image_key,
+                                   a.image_provider, a.variants, a.retries, size=(width, height))
+    except Exception as exc:   # provider errors (quota, retired API, network) -> clear message, no traceback
+        raise SystemExit(f"Image generation failed ({a.image_provider}/{image_model}): {exc}")
 
     # Step 3: Composite and save
     out_dir = Path(a.output)
     out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")   # unique per run, so earlier ads are kept
+    tag = a.ad_format or f"{width}x{height}"
     for i, raw_img in enumerate(images):
         final = compose_ad(raw_img, width, height, a.text,
                            logo_path=a.logo, template_path=a.template,
                            text_position=a.text_position, font_size=a.font_size)
-        name = f"ad_{i+1:03d}.png"
+        name = f"ad_{tag}_{stamp}_{i+1:02d}.png"
         final.save(str(out_dir / name))
-        log.info("Saved %s (%dx%d)", out_dir / name, width, height)
+        log.info("Saved %s (%dx%d)", out_dir / name, final.width, final.height)
     log.info("Done: %d ad(s) in %s", len(images), out_dir)
 
 

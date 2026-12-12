@@ -1,4 +1,4 @@
-# ad_formats.py
+"""Ad format presets (Instagram, Facebook banner, Story) and size resolution."""
 AD_FORMATS = {
     "instagram":       {"width": 1080, "height": 1080, "label": "Instagram Post (1:1)"},
     "facebook-banner": {"width": 1200, "height": 628,  "label": "Facebook Banner (1.91:1)"},

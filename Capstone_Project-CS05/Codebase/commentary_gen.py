@@ -1,4 +1,6 @@
+"""Text stage: turn timestamped frame descriptions into [MM:SS.s] play-by-play commentary (text LLM)."""
 import logging
+import re
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
@@ -10,7 +12,8 @@ COMMENTARY_PROMPT = ChatPromptTemplate.from_messages([
      "You are given a sequence of frame descriptions from a sports video, each with a timestamp.\n"
      "Generate exciting, natural sports commentary for each moment.\n\n"
      "RULES:\n"
-     "1) Each commentary line must start with the timestamp in [MM:SS] format.\n"
+     "1) Each commentary line must start with the frame's timestamp exactly as given, e.g. [00:08.1],\n"
+     "   in chronological order, so the output is a timeline of the video.\n"
      "2) Match the energy to the action: calm for build-up, excited for shots/goals/fouls.\n"
      "3) Use ONLY what the frame descriptions tell you. Do NOT invent player names, scores or\n"
      "   events not described. If you cannot identify players, use positional descriptions\n"
@@ -18,7 +21,9 @@ COMMENTARY_PROMPT = ChatPromptTemplate.from_messages([
      "4) Bridge gaps between frames with transitional commentary.\n"
      "5) If an action label is provided, incorporate it naturally.\n"
      "6) Keep each line 1-3 sentences.\n"
-     "7) End with a brief summary of the segment."),
+     "7) If consecutive frames show different teams, kits or stadiums, the video is a highlights\n"
+     "   reel: treat them as separate clips, do not merge them into one match.\n"
+     "8) End with a brief summary of the segment."),
     ("human", "SPORT: {sport}\n\nFRAME DESCRIPTIONS:\n{frame_data}"),
 ])
 
@@ -41,4 +46,6 @@ def generate_commentary(llm, frame_results: list[dict], sport: str = "sports",
     frame_data = "\n".join(lines)
     log.info("Generating commentary for %d frames...", len(frame_results))
     chain = COMMENTARY_PROMPT | llm | StrOutputParser()
-    return chain.invoke({"sport": sport, "frame_data": frame_data}).strip()
+    text = chain.invoke({"sport": sport, "frame_data": frame_data})
+    # Reasoning models may prepend <think>...</think>; keep only the commentary
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL | re.IGNORECASE).strip()

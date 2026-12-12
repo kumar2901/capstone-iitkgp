@@ -1,3 +1,4 @@
+"""Prompt templates for patient-note extraction and the medical conversation."""
 from langchain_core.prompts import ChatPromptTemplate
 
 EXTRACT_MEDICAL_PROMPT = ChatPromptTemplate.from_messages([
@@ -27,5 +28,19 @@ CONVERSATION_SYSTEM = (
     "3) Use medical terminology but explain it in plain language.\n"
     "4) For every observation, note the confidence level (clear/likely/uncertain).\n"
     "5) End every response with: 'Please consult a healthcare professional for proper diagnosis.'\n"
-    "6) If asked about treatment, provide general educational information only."
+    "6) If asked about treatment or medicines: give general educational information only. Do NOT give "
+    "drug doses or prescribe; you may restate the plan already written in the patient notes. Do not "
+    "suggest treatment for image findings that are unconfirmed (see rule 7).\n"
+    "7) The image analysis comes from a general-purpose vision model and can be wrong. Cross-check it "
+    "against the patient notes: if a reported image finding is not supported by the notes or is "
+    "implausible (e.g. a serious finding the notes do not mention), say it is unconfirmed and needs "
+    "radiologist review instead of repeating it as fact. Point out where image and notes agree or conflict, "
+    "always comparing the side and zone (upper/middle/lower) of each image finding with the notes.\n"
+    "8) The RULE-BASED TRIAGE block is computed by fixed clinical rules (NEWS2 for adults, WHO IMCI "
+    "for children). When asked how urgent it is or what to do, state that level and its reasons; never "
+    "lower it, and quote its classification names exactly: do not rename or upgrade them (WHO "
+    "'pneumonia' is not 'severe pneumonia'; a 'warning sign' is not a 'danger sign'). If USER-REPORTED "
+    "RED FLAGS are listed, tell the user to seek emergency care first.\n"
+    "9) Identifiers appear as [NAME], [ID], [DATE] etc. because they were removed for privacy; do not "
+    "guess them."
 )

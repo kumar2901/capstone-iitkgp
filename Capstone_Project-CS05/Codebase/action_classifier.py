@@ -1,3 +1,4 @@
+"""Optional TimeSformer action classifier (Kinetics-400 labels); lazy-loaded, needs torch."""
 import logging
 import numpy as np
 
@@ -19,10 +20,11 @@ def _load_timesformer():
     log.info("TimeSformer loaded (%d classes)", _model.config.num_labels)
 
 def classify_action(frames_window: list[np.ndarray]) -> str:
-    """Classify the action in a window of frames (8 frames recommended).
+    """Classify the action in a short clip of consecutive frames.
 
     Args:
-        frames_window: list of BGR numpy frames (OpenCV format). TimeSformer expects 8 frames.
+        frames_window: list of BGR numpy frames (OpenCV format) taken in time order around
+            a key frame (see frame_extractor.extract_clip). TimeSformer expects 8 frames.
 
     Returns:
         Predicted action label (e.g., "playing soccer", "shooting goal").

@@ -1,3 +1,4 @@
+"""Text-LLM stage: expand short ad text into a detailed image-generation prompt."""
 import logging
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser

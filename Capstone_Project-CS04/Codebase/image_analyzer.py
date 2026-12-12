@@ -1,95 +1,120 @@
-# image_analyzer.py
+"""Vision stage: describe a medical image with a multimodal LLM (Ollama, Groq or OpenAI)."""
 import base64
+import io
 import logging
 from pathlib import Path
 
+from PIL import Image
+
+from medical_image import load_image
+
 log = logging.getLogger(__name__)
-SUPPORTED_FORMATS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 
 MEDICAL_VISION_PROMPT = (
-    "You are a medical imaging assistant for educational purposes. "
-    "Describe what you observe in this medical image. Note any visible structures, "
-    "potential abnormalities, image quality, and imaging modality (X-ray, MRI, CT, etc.). "
-    "Be descriptive but cautious — always state that findings should be verified by a radiologist."
+    "You are a medical imaging assistant for educational purposes. You are given ONE single image "
+    "(not a series). If you perceive several crops or tiles, they are parts of this same image: "
+    "describe the whole image once and never refer to 'image 2', 'cropped views' or multiple views.\n"
+    "Describe it in this order:\n"
+    "1) Modality and view (e.g. frontal chest X-ray, axial brain MRI) and apparent patient age group.\n"
+    "2) Systematic review of the main structures. For a chest X-ray: right vs left lung fields "
+    "(an 'R' marker shows the patient's right side), any opacity/consolidation and where, heart size, "
+    "diaphragm, bones. For other images: the main anatomy and any focal lesion.\n"
+    "3) Possible abnormalities, each with a confidence: clear / possible / uncertain.\n"
+    "4) Image quality.\n"
+    "Only report a finding (e.g. a fracture or mass) if it is clearly visible; otherwise say it is "
+    "not clearly seen. Do not invent views, measurements or history. Findings must be verified by a radiologist."
 )
 
-
-def _load_image_b64(image_path: str) -> str:
-    """Load an image file and return its base64-encoded bytes."""
-    p = Path(image_path)
-    if not p.is_file():
-        raise SystemExit(f"Image not found: {image_path}")
-    if p.suffix.lower() not in SUPPORTED_FORMATS:
-        raise SystemExit(f"Unsupported format {p.suffix}. Use: {sorted(SUPPORTED_FORMATS)}")
-    return base64.b64encode(p.read_bytes()).decode("utf-8")
+MAX_SIDE = 768    # long side sent to the vision model; larger images get split into tiles that
+                  # the model misreads as separate 'cropped views' (seen at 1106 and 1024 px)
+MIN_SIDE = 448    # very small images (e.g. the 180x218 MRI) are upscaled so details are visible
 
 
-def _detect_mime(path: str) -> str:
-    """Return MIME type for the image."""
-    ext = Path(path).suffix.lower()
-    return {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
-            "webp": "image/webp", "bmp": "image/bmp"}.get(ext.lstrip("."), "image/png")
+def _prepare_image(image_path: str, enhance: bool = False) -> tuple[str, str]:
+    """Load the image (any supported format incl. DICOM), resize it to a vision-friendly size
+    and return (base64 JPEG text, de-identified DICOM header note or '').
 
-
-def analyze_image_groq(image_path: str, question: str, model: str, api_key: str) -> str:
-    """Analyze an image using Groq's vision API (Llama 4 Scout/Maverick).
-
-    Sends the image as base64 in an OpenAI-compatible chat completion request.
+    Grayscale X-rays and odd sizes are normalised so every provider gets one reasonably sized image.
     """
+    img, header_note = load_image(image_path, enhance)
+    long_side, short_side = max(img.size), min(img.size)
+    if long_side > MAX_SIDE:
+        scale = MAX_SIDE / long_side
+    else:
+        scale = max(MIN_SIDE / short_side, 1.0)
+    if scale != 1.0:
+        img = img.resize((round(img.width * scale), round(img.height * scale)), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=90)
+    log.info("Image %s prepared at %dx%d", Path(image_path).name, img.width, img.height)
+    return base64.b64encode(buf.getvalue()).decode("utf-8"), header_note
+
+
+def _prompt_text(question: str, header_note: str) -> str:
+    """Vision prompt + optional DICOM header facts + the user's question."""
+    header = f"\n\nDICOM header (de-identified): {header_note}" if header_note else ""
+    return f"{MEDICAL_VISION_PROMPT}{header}\n\nUser question: {question}"
+
+
+def _vision_messages(image_path: str, question: str, enhance: bool = False) -> list[dict]:
+    """Build an OpenAI-compatible chat message with the prompt and the base64 image."""
+    image_b64, header_note = _prepare_image(image_path, enhance)
+    return [{"role": "user", "content": [
+        {"type": "text", "text": _prompt_text(question, header_note)},
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image_b64}"}},
+    ]}]
+
+
+def analyze_image_groq(image_path: str, question: str, model: str, api_key: str, enhance: bool = False) -> str:
+    """Analyse an image with Groq's vision API (OpenAI-compatible chat completion)."""
     from groq import Groq
-    img_b64 = _load_image_b64(image_path)
-    mime = _detect_mime(image_path)
-    client = Groq(api_key=api_key)
     log.info("Analyzing image with Groq/%s ...", model)
-    response = client.chat.completions.create(
-        model=model,
-        messages=[{
-            "role": "user",
-            "content": [
-                {"type": "text", "text": f"{MEDICAL_VISION_PROMPT}\n\nUser question: {question}"},
-                {"type": "image_url", "image_url": {
-                    "url": f"data:{mime};base64,{img_b64}"
-                }},
-            ],
-        }],
-        max_tokens=1024,
-    )
+    response = Groq(api_key=api_key, max_retries=6).chat.completions.create(
+        model=model, messages=_vision_messages(image_path, question, enhance), max_tokens=1024)
     return response.choices[0].message.content
 
 
-def analyze_image_ollama(image_path: str, question: str, model: str) -> str:
-    """Analyze an image using Ollama's vision API (llava, bakllava, etc.).
+def analyze_image_openai(image_path: str, question: str, model: str, api_key: str, enhance: bool = False) -> str:
+    """Analyse an image with OpenAI's vision-capable chat models (default gpt-4o)."""
+    from openai import OpenAI
+    log.info("Analyzing image with OpenAI/%s ...", model)
+    response = OpenAI(api_key=api_key).chat.completions.create(
+        model=model, messages=_vision_messages(image_path, question, enhance), max_tokens=1024)
+    return response.choices[0].message.content
 
-    Sends the image as base64 in Ollama's native chat format.
-    """
+
+def analyze_image_ollama(image_path: str, question: str, model: str, enhance: bool = False) -> str:
+    """Analyse an image with a local Ollama vision model (llava, bakllava, ...)."""
     import ollama
-    img_b64 = _load_image_b64(image_path)
     log.info("Analyzing image with Ollama/%s ...", model)
+    image_b64, header_note = _prepare_image(image_path, enhance)
     response = ollama.chat(model=model, messages=[{
         "role": "user",
-        "content": f"{MEDICAL_VISION_PROMPT}\n\nUser question: {question}",
-        "images": [img_b64],
+        "content": _prompt_text(question, header_note),
+        "images": [image_b64],
     }])
     return response["message"]["content"]
 
 
 def analyze_image(image_path: str, question: str = "Describe this medical image in detail.",
-                  vision_provider: str = "groq", model: str | None = None,
-                  api_key: str | None = None) -> str:
-    """Analyze a medical image using the configured vision provider.
+                  vision_provider: str = "ollama", model: str | None = None,
+                  api_key: str | None = None, enhance: bool = False) -> str:
+    """Analyse a medical image with the chosen vision provider.
 
     Args:
-        vision_provider: "groq" (default) or "ollama"
-        model: override the default vision model
-        api_key: required for Groq, not needed for Ollama
+        vision_provider: "ollama" (default, local), "groq" or "openai"
+        model: override the provider's default vision model
+        api_key: required for groq/openai, not used for ollama
+        enhance: apply CLAHE contrast enhancement (OpenCV) before sending the image
     """
     from config import DEFAULT_VISION_MODELS
     model = model or DEFAULT_VISION_MODELS[vision_provider]
+    if vision_provider == "ollama":
+        return analyze_image_ollama(image_path, question, model, enhance)
+    if not api_key:
+        raise SystemExit(f"{vision_provider} vision requires an API key (--vision-key or env var)")
     if vision_provider == "groq":
-        if not api_key:
-            raise SystemExit("Groq vision requires GROQ_API_KEY")
-        return analyze_image_groq(image_path, question, model, api_key)
-    elif vision_provider == "ollama":
-        return analyze_image_ollama(image_path, question, model)
-    else:
-        raise ValueError(f"Unknown vision provider: {vision_provider}")
+        return analyze_image_groq(image_path, question, model, api_key, enhance)
+    if vision_provider == "openai":
+        return analyze_image_openai(image_path, question, model, api_key, enhance)
+    raise ValueError(f"Unknown vision provider: {vision_provider}")

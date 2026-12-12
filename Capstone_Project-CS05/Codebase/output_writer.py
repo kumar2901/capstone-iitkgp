@@ -1,3 +1,4 @@
+"""Output: print commentary to the terminal and save it as .txt or .json."""
 import json
 from pathlib import Path
 

@@ -13,11 +13,11 @@ DEFAULT_MODELS = {
 }
 
 # Image generation providers and defaults
-IMAGE_PROVIDERS = ["stability", "openai", "huggingface"]
-DEFAULT_IMAGE_PROVIDER = "stability"  # Stability AI (free tier, reachable on corporate networks)
+IMAGE_PROVIDERS = ["openai", "stability", "huggingface"]
+DEFAULT_IMAGE_PROVIDER = "openai"   # Stability retired its image API (410/503 in Dec 2026), so OpenAI is the default
 DEFAULT_IMAGE_MODELS = {
-    "stability": "stable-diffusion",                   # Stability AI core endpoint
-    "openai": "dall-e-3",                              # via OpenAI API
+    "stability": "sdxl",                               # Stability v1 API: sdxl (SDXL 1.0) | sd1.6 | engine id
+    "openai": "gpt-image-1",                           # OpenAI Images API (dall-e-3 also accepted)
     "huggingface": "black-forest-labs/FLUX.1-schnell",  # via HF Inference API
 }
 
@@ -45,7 +45,7 @@ def resolve_image_key(image_provider: str, cli_key: str | None = None) -> str:
     if not key:
         hints = {
             "stability": "Get 25 free credits at https://platform.stability.ai/",
-            "openai": "DALL-E uses your OpenAI key.",
+            "openai": "OpenAI image generation uses your OpenAI key (OPENAI_API_KEY or --image-key).",
             "huggingface": "Get a free token at https://huggingface.co/settings/tokens",
         }
         raise SystemExit(f"Missing image key: export {env_var}\n{hints.get(image_provider, '')}")

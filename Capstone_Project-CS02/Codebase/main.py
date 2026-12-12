@@ -6,7 +6,7 @@ import argparse
 import logging
 from pathlib import Path
 
-from config import DEFAULT_MODELS, DEFAULT_PROVIDER, PROVIDERS, resolve_api_key
+from config import DEFAULT_MODELS, DEFAULT_PROVIDER, EXTRACT_REASONING_EFFORT, PROVIDERS, resolve_api_key
 from document_loader import list_inputs, load_text
 from jd_parser import parse_jd
 from llm_provider import get_llm, list_models
@@ -26,7 +26,8 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--extract-model", help="model for extraction / JD parsing (Gemma stage)")
     ap.add_argument("--score-model", help="model for scoring / explaining (Llama stage)")
     ap.add_argument("--api-key", help="API key; or set the provider's environment variable")
-    ap.add_argument("--temperature", type=float, default=0.2)
+    ap.add_argument("--temperature", type=float, default=0.0,
+                    help="sampling temperature (default 0 = most repeatable scores)")
     ap.add_argument("--retries", type=int, default=3, help="LLM retries on invalid JSON")
     ap.add_argument("--interactive", action="store_true", help="interactive refinement loop")
     ap.add_argument("--top", type=int, help="show only top N candidates")
@@ -50,6 +51,8 @@ def main() -> None:
         return
 
     # Validate required args
+    if not 0.0 <= a.llm_weight <= 1.0:
+        raise SystemExit("--llm-weight must be between 0.0 and 1.0")
     if not a.cvs:
         raise SystemExit("--cvs is required (unless --list-models is used)")
     if not a.jd:
@@ -60,7 +63,8 @@ def main() -> None:
     extract_model = a.extract_model or models["extract"]
     score_model = a.score_model or models["score"]
     log.info("provider=%s extract=%s score=%s", a.provider, extract_model, score_model)
-    extract_llm = get_llm(a.provider, extract_model, key, a.temperature)
+    # Extraction needs little reasoning (see config.EXTRACT_REASONING_EFFORT); scoring keeps the default.
+    extract_llm = get_llm(a.provider, extract_model, key, a.temperature, EXTRACT_REASONING_EFFORT)
     score_llm = get_llm(a.provider, score_model, key, a.temperature)
 
     # Parse JD once

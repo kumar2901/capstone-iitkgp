@@ -2,19 +2,24 @@
 from langchain_core.language_models.chat_models import BaseChatModel
 
 
+# Groq free tier has low per-minute token limits; the SDK waits for the server's retry-after
+# on 429 before retrying, so a few extra retries turn rate-limit errors into short pauses.
+GROQ_MAX_RETRIES = 6
+
+
 def get_llm(provider: str, model: str, api_key: str | None, temperature: float = 0.2) -> BaseChatModel:
     """Build a chat model for `provider` (ollama | groq | openai | huggingface).
 
     Imports are lazy so an unused provider package never needs to load.
-    Every LLM call in this project returns JSON, so JSON mode is enabled where supported.
+    Outputs in this project are free text (not JSON), so JSON mode is NOT enabled.
     """
     if provider == "ollama":
         from langchain_ollama import ChatOllama
-        # num_ctx: Ollama's default context is small; larger model for richer prompt enhancement. format="json" helps small models.
-        return ChatOllama(model=model, temperature=temperature, num_ctx=8192, format="json")
+        # num_ctx: Ollama's default context window is small; 8192 leaves room for the enhancement prompt
+        return ChatOllama(model=model, temperature=temperature, num_ctx=8192)  # free-text output (no JSON mode)
     if provider == "groq":
         from langchain_groq import ChatGroq
-        return ChatGroq(model=model, temperature=temperature, api_key=api_key)
+        return ChatGroq(model=model, temperature=temperature, api_key=api_key, max_retries=GROQ_MAX_RETRIES)
     if provider == "openai":
         from langchain_openai import ChatOpenAI
         return ChatOpenAI(model=model, temperature=temperature, api_key=api_key)

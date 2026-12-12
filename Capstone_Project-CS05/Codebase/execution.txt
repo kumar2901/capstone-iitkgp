@@ -1,27 +1,42 @@
 # Run from inside the Codebase directory (activate your virtual environment first).
-# Requires: GROQ_API_KEY for both vision and text LLMs.
+# Default provider is Ollama (local, no API key):
+#   ollama serve ; ollama pull llava ; ollama pull llama3.2:3b
+# --provider groq / openai switches BOTH the vision and text LLM to that API.
+# Output: [MM:SS.s] timeline commentary, saved as output/commentary_<video-name>.txt (or .json).
+# Key frames = one every --interval seconds + one per camera cut (--scene-threshold), capped by --max-frames.
 
-# 1) Generate commentary from a tackle clip
+# 1) 60-second tackle highlights reel (12 camera cuts -> timeline) (default: Ollama llava + llama3.2:3b)
+python main.py --video ./data/tackles_60s.mp4 --sport football --output ./output
+
+# 2) Same with Groq (vision: qwen/qwen3.8-27b, text: openai/gpt-oss-20b)
 export GROQ_API_KEY="<your-key>"
-python main.py --video ./data/tackle_8.avi --output ./output --provider groq
+python main.py --video ./data/tackles_60s.mp4 --sport football --output ./output --provider groq
 
-# 2) Generate commentary from a scoring clip (scene-change detection captures rapid action)
-python main.py --video ./data/scoring_94.avi --output ./output --provider groq
+# 3) Short scoring clip (1.6 s): too short for interval sampling, so 4 evenly spaced frames are used
+python main.py --video ./data/scoring_94.avi --sport football --output ./output --provider groq
 
-# 3) Specify the sport for better commentary style
-python main.py --video ./data/Red_Card67.avi --sport football --output ./output --provider groq
+# 4) Short tackle clip (0.5 s)
+python main.py --video ./data/tackle_8.avi --sport football --output ./output --provider groq
 
-# 4) Adjust frame extraction interval (default 5 seconds)
-python main.py --video ./data/scoring_95.avi --interval 2 --output ./output --provider groq
+# 5) OpenAI (vision: gpt-4o, text: gpt-4o-mini)
+export OPENAI_API_KEY="<your-key>"
+python main.py --video ./data/tackles_60s.mp4 --sport football --output ./output --provider openai
 
-# 5) Override models
-python main.py --video ./data/tackle_9.avi --vision-model qwen/qwen3.8-27b --text-model openai/gpt-oss-120b --output ./output
+# 6) Denser sampling: frame every 2 s, more sensitive cut detection, up to 30 frames
+python main.py --video ./data/tackles_60s.mp4 --sport football --interval 2 --scene-threshold 12 --max-frames 30 --output ./output --provider groq
 
-# 6) Enable TimeSformer action classification (requires torch, optional)
-python main.py --video ./data/scoring_94.avi --use-timesformer --output ./output --provider groq
+# 7) Process only a segment (start/end in seconds)
+python main.py --video ./data/tackles_60s.mp4 --sport football --start 20 --end 35 --output ./output --provider groq
 
-# 7) Save commentary as JSON (with per-frame descriptions)
-python main.py --video ./data/tackle_8.avi --output ./output --format json --provider groq
+# 8) Override models
+python main.py --video ./data/tackles_60s.mp4 --provider groq --vision-model qwen/qwen3.8-27b --text-model openai/gpt-oss-120b --output ./output
 
-# 8) List available Groq models
+# 9) Save commentary as JSON (with per-frame descriptions)
+python main.py --video ./data/tackles_60s.mp4 --sport football --output ./output --format json --provider groq
+
+# 10) Optional TimeSformer action classification on 8 consecutive frames around each key frame
+#     (pip install torch torchvision transformers)
+python main.py --video ./data/scoring_94.avi --sport football --use-timesformer --output ./output --provider groq
+
+# 11) List available models (groq/openai)
 python main.py --list-models --provider groq

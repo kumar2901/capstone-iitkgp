@@ -7,7 +7,11 @@ Pipeline: `load CVs → extract each (LLM 1) → parse JD (LLM 1) → score each
 
 - **LLM 1 (extract / JD parse):** small, fast model (default Ollama `gemma3:1b`)
 - **LLM 2 (score / explain):** stronger reasoning model (default Ollama `llama3.2:3b`)
-- **Providers:** Ollama (default), Groq, OpenAI, HuggingFace (hosted)
+- **Providers:** **Ollama is the default** (local, free, no API key). `--provider groq`, `--provider openai` or
+  `--provider huggingface` switch to a hosted API; the key comes from the environment variable or `--api-key`.
+- **Robust parsing:** CV parsing is case-insensitive (file extensions `.PDF`/`.Docx`/`.TXT`, section headings in any
+  case, keyword matching ignores case) and all text is unicode-normalised (PDF ligatures such as `ﬁ`/`ﬂ` fixed,
+  dashes and smart quotes folded to ASCII). CVs up to **10,000 characters** are parsed (was 6,000).
 
 Build steps: see `IMPLEMENTATION_GUIDE.md`.
 
@@ -27,13 +31,14 @@ All commands below are run from the `Codebase/` folder: `cd Codebase`.
 
 | What | Required | Formats | Where to put it |
 |------|----------|---------|-----------------|
-| Candidate CVs | yes | `.txt`, `.pdf`, `.docx` (text, not scanned images) | `Codebase/cvs/` (one file per candidate) |
+| Candidate CVs | yes | `.txt`, `.pdf`, `.docx` (text, not scanned images); extension case does not matter | `Codebase/cvs/` (one file per candidate) |
 | Job description | yes | `.txt`, `.pdf`, `.docx` | `Codebase/jd.txt` or any path passed to `--jd` — **not inside `cvs/`** |
 
 ```
 Codebase/
-  cvs/     alice.pdf, bob.docx, ...   <- candidate CVs only
-  output/                             <- ranked results appear here
+  cvs/     candidate_alice.txt, candidate_bob.txt, candidate_carol.txt,
+           Backend_Developer_Resume-1.txt, Data_Engineer_MadhukarShyam-1.txt   <- candidate CVs only
+  output/                             <- ranked results appear here (results.json)
   jd.txt                              <- one job description
 ```
 
@@ -52,29 +57,56 @@ Codebase/
 ```bash
 brew install ollama                # or https://ollama.com/download
 ollama serve                       # keep running (skip if Ollama app is open)
-ollama pull gemma3:1b
-ollama pull llama3.2:3b
+ollama pull gemma3:1b              # extract / JD parsing
+ollama pull llama3.2:3b            # score / explain
 cd Codebase
-python main.py --cvs ./cvs --jd ./jd.txt
+
+# 1) Rank all CVs against a job description
+python main.py --cvs ./cvs --jd ./jd.txt --output ./output
+
+# 2) Single CV scored against a JD
+python main.py --cvs ./cvs/candidate_alice.txt --jd ./jd.txt
+
+# 3) Interactive mode: filter, adjust, re-rank
+python main.py --cvs ./cvs --jd ./jd.txt --interactive
+
+# 5) Override models per stage
+python main.py --cvs ./cvs --jd ./jd.txt --extract-model gemma3:1b --score-model llama3.2:3b
+
+# 8) Top-N only and minimum score filter
+python main.py --cvs ./cvs --jd ./jd.txt --top 3 --min-score 50
 ```
+(Numbering follows `Codebase/execution.txt`; steps 4, 6 and 7 use Groq/OpenAI below.)
 
 ### Option B: Groq (hosted, free tier, needs key)
+Defaults: `openai/gpt-oss-20b` (extract) and `openai/gpt-oss-120b` (score).
 ```bash
-export GROQ_API_KEY="<your key>"   # never paste into code or git
-python main.py --provider groq --list-models    # check which models your key can use
-python main.py --cvs ./cvs --jd ./jd.txt --provider groq \
-  --extract-model <model-id> --score-model <model-id>
+export GROQ_API_KEY="<your-key>"   # or pass --api-key <your-key>; never paste into code or git
+
+# 4) Rank with Groq
+python main.py --cvs ./cvs --jd ./jd.txt --provider groq --output ./output
+
+# 6) Adjust LLM vs keyword weighting (default 0.7 LLM, 0.3 keyword)
+python main.py --cvs ./cvs --jd ./jd.txt --provider groq --llm-weight 0.5
+
+# 7) List available models for your provider/key
+python main.py --provider groq --list-models
 ```
+
+**Groq free tier:** the limit is 8,000 tokens per minute, so occasional `429` (rate limit) / `413` (request too large)
+responses followed by automatic retries are expected, especially with many CVs. `max_tokens` is 4096 so the reasoning
+models have room for thinking plus the full JSON output.
 
 ### Option C: OpenAI
 ```bash
-export OPENAI_API_KEY="<your key>"
+export OPENAI_API_KEY="<your-key>"
 python main.py --cvs ./cvs --jd ./jd.txt --provider openai
 ```
+(Defaults: `gpt-4o-mini` for extraction, `gpt-4o` for scoring.)
 
 ### Option D: HuggingFace (hosted Inference API)
 ```bash
-export HUGGINGFACEHUB_API_TOKEN="<your token>"
+export HUGGINGFACEHUB_API_TOKEN="<your-key>"
 python main.py --cvs ./cvs --jd ./jd.txt --provider huggingface
 ```
 
@@ -93,7 +125,7 @@ python main.py --cvs ./cvs --jd ./jd.txt --provider huggingface
 | `--list-models` | print the models your key can use (groq/openai) and exit |
 | `--api-key KEY` | alternative to the environment variable |
 | `--retries N` | LLM retries on invalid JSON (default 3) |
-| `--temperature X` | sampling temperature (default 0.2) |
+| `--temperature X` | sampling temperature (default 0, most repeatable scores) |
 | `--top N` | show only the top N candidates |
 | `--min-score X` | hide candidates with `final_score < X` |
 | `--llm-weight X` | weight for LLM score vs keyword (0.0–1.0, default 0.7) |
@@ -104,8 +136,8 @@ Default models per provider (`config.py`; names change — verify with the provi
 | Provider | Extract | Score | Key variable |
 |----------|---------|-------|--------------|
 | ollama | `gemma3:1b` | `llama3.2:3b` | none |
-| groq | `llama-3.1-8b-instant` | `llama-3.3-70b-versatile` | `GROQ_API_KEY` |
-| openai | `gpt-4o-mini` | `gpt-4o-mini` | `OPENAI_API_KEY` |
+| groq | `openai/gpt-oss-20b` | `openai/gpt-oss-120b` | `GROQ_API_KEY` |
+| openai | `gpt-4o-mini` | `gpt-4o` | `OPENAI_API_KEY` |
 | huggingface | `google/gemma-3-1b-it` | `meta-llama/Llama-3.2-3B-Instruct` | `HUGGINGFACEHUB_API_TOKEN` |
 
 ---
@@ -114,12 +146,14 @@ Default models per provider (`config.py`; names change — verify with the provi
 
 ### Terminal
 ```
-Rank  Name                      Final   LLM   KW%    Top strengths / gaps
-----------------------------------------------------------------------------------
-1     Alice Engineer             78.5    8     65.0   3+ years Python; Docker exp | GAP: Kubernetes
-2     Bob Developer              62.0    6     55.0   SQL knowledge | GAP: CI/CD experience
-3     Charlie Intern             31.5    3     25.0   GAP: 3+ years Python
+Rank  Name                      Final   LLM%   KW%    Yrs       Top strengths / gaps
+------------------------------------------------------------------------------------
+1     Alice Engineer            76.9    82.0   65.0   5/3       3+ years Python; Docker exp | GAP: Kubernetes
+2     Bob Developer             57.7    66.0   55.0   2/3       SQL knowledge | GAP: CI/CD experience
+3     Charlie Intern            21.3    34.0   25.0   1/3       GAP: 3+ years Python
 ```
+`Yrs` = candidate years / years required by the JD. `detail <rank>` in interactive mode shows the components of the
+final score (LLM score, requirement average, overall score, keyword %, experience penalty).
 
 ### JSON file
 `output/results.json` contains the full ranking with per-requirement scores, evidence and explanations
@@ -133,11 +167,17 @@ Each candidate gets **two independent scores**, then combined:
 
 | Score | Method | Range | Reproducible? |
 |-------|--------|-------|---------------|
-| **LLM score** | Llama scores each JD requirement 0–10 with evidence; gives an overall 0–10 | 0–100 (overall × 10) | mostly (depends on temperature) |
-| **Keyword score** | deterministic: % of JD keywords found in the CV text | 0–100 | always |
+| **LLM score** | The scoring LLM reads the original CV text (plus extracted skills), scores each JD requirement 0–10 with a quoted evidence line, and gives an overall 0–10 | 0–100: `10 × (0.6 × avg requirement score + 0.4 × overall)` | mostly (temperature 0 by default) |
+| **Keyword score** | deterministic: % of JD keywords found in the CV (case-insensitive, synonym-aware) | 0–100 | always |
 
-**Final score** = `llm_weight × LLM_score + (1 − llm_weight) × keyword_score`
-Default `llm_weight = 0.7`. Change with `--llm-weight`.
+**Experience penalty** = linear, up to 15 points, when the candidate's years are below the JD's required years. Candidate years are computed in code from the job date ranges (e.g. `Jun 2024 - Present`, overlaps merged); the LLM's estimate is used only if no dates are found
+(0 if the requirement is met or either value is unknown).
+
+**Final score** = `max(0, llm_weight × LLM_score + (1 − llm_weight) × keyword_score − experience_penalty)`
+Default `llm_weight = 0.7` (must be 0.0–1.0). Change with `--llm-weight` (e.g. `--llm-weight 0.5`).
+
+The keyword score is synonym-aware (e.g. `restful apis` matches `rest api`, `nosql` matches `mongodb`) and checks both
+the extracted candidate fields **and the raw CV text**, so a keyword is still found if the extraction LLM missed it.
 
 ---
 
@@ -177,36 +217,29 @@ sort> done
 
 ---
 
-## 8. Tests (optional, not submitted)
-```bash
-cd Capstone_Project-CS02 && pytest -q
-```
-
----
-
-## 9. Troubleshooting
+## 8. Troubleshooting
 
 | Message | Fix |
 |---------|-----|
 | `Missing key: pass --api-key or export GROQ_API_KEY` | `export GROQ_API_KEY="..."` in the same terminal |
 | `404 model_not_found` | run `--list-models` and use a model from that list |
-| `429` / rate limit | wait a minute; with many CVs this is common on the free tier |
-| `Connection refused` (Ollama) | start `ollama serve` |
+| `429` / `413` (Groq) | free tier is 8,000 tokens/minute; retries are automatic, otherwise wait a minute (common with many CVs) |
+| `Connection refused` / `model not found` (Ollama) | start `ollama serve`; `ollama pull <name>` |
 | `invalid output after N attempts` | raise `--retries 5` or use a larger `--extract-model` |
 | `No supported files in ...` | check the `--cvs` path; it must contain `.txt`/`.pdf`/`.docx` files |
 | JD treated as a candidate | the JD file is inside `cvs/`; move it out |
-| Scores vary between runs | set `--temperature 0`; variance is inherent to LLM scoring |
+| Scores vary between runs | temperature is 0 by default; remaining variance is inherent to LLM scoring |
 | Scoring is slow (many CVs) | each CV = 2 LLM calls; reduce with `--top 10` or use Groq (faster than local Ollama) |
 
 ---
 
-## 10. Security
+## 9. Security
 - API keys come only from environment variables or `--api-key`; never in code.
 - If a key is pasted into chat, a file or a screenshot, revoke it and create a new one.
 
 ---
 
-## 11. Submission (instructions 6–8)
+## 10. Submission (instructions 6–8)
 
 ```bash
 cd "/Users/r0s0f08/Downloads/Capstone Projects"

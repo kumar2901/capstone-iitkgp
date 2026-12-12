@@ -1,4 +1,5 @@
-"""Image generation via Stability AI, OpenAI DALL-E, or HuggingFace Inference API."""
+"""Image generation via OpenAI (gpt-image-1 / DALL-E, default), Stability AI, or HuggingFace Inference API."""
+import base64
 import io
 import logging
 import time
@@ -10,51 +11,108 @@ log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Stability AI (default — free tier, reachable on corporate networks)
-# Sign up at https://platform.stability.ai/ for 25 free credits.
+# Stability AI (optional). Uses the v1 REST API: the v2beta "stable-image" endpoints
+# (core / ultra / sd3) were retired by Stability and now return 410 endpoint_sunset.
+# Sign up at https://platform.stability.ai/ for free trial credits.
 # ---------------------------------------------------------------------------
-def _generate_stability(prompt: str, model: str, api_key: str) -> Image.Image:
-    """Generate an image using Stability AI's REST API. Returns a PIL Image.
+STABILITY_V1 = "https://api.stability.ai/v1/generation/{engine}/text-to-image"
+STABILITY_ENGINES = {
+    "sdxl": "stable-diffusion-xl-1024-v1-0",    # default: SDXL 1.0
+    "sd1.6": "stable-diffusion-v1-6",
+}
+# Output sizes accepted by SDXL (width, height); the one closest to the ad's aspect ratio is used
+SDXL_SIZES = [(1024, 1024), (1152, 896), (1216, 832), (1344, 768), (1536, 640),
+              (640, 1536), (768, 1344), (832, 1216), (896, 1152)]
 
-    model param is ignored (uses core generation endpoint).
-    Docs: https://platform.stability.ai/docs/api-reference#tag/Generate
+
+def _closest_sdxl_size(size: tuple[int, int] | None) -> tuple[int, int]:
+    """Pick the SDXL size whose aspect ratio is nearest the target ad size (less cropping later)."""
+    if not size:
+        return 1024, 1024
+    target = size[0] / size[1]
+    return min(SDXL_SIZES, key=lambda wh: abs(wh[0] / wh[1] - target))
+
+
+def _generate_stability(prompt: str, model: str, api_key: str,
+                        size: tuple[int, int] | None = None) -> Image.Image:
+    """Generate an image with Stability AI's v1 text-to-image API. Returns a PIL Image.
+
+    `model`: "sdxl" (default), "sd1.6", or a full Stability engine id.
     """
-    url = "https://api.stability.ai/v2beta/stable-image/generate/core"
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Accept": "image/*",
-    }
-    # multipart form data (not JSON)
-    data = {
-        "prompt": prompt,
-        "output_format": "png",
-    }
-    log.info("Generating image (Stability AI, model=%s)...", model)
-    resp = requests.post(url, headers=headers, files={"none": ""}, data=data, timeout=120)
+    engine = STABILITY_ENGINES.get(model, model)
+    width, height = _closest_sdxl_size(size) if "xl" in engine else (512, 512)
+    headers = {"Authorization": f"Bearer {api_key}", "Accept": "image/png",
+               "Content-Type": "application/json"}
+    body = {"text_prompts": [{"text": prompt[:2000], "weight": 1}],
+            "cfg_scale": 7, "steps": 30, "samples": 1, "width": width, "height": height}
+    log.info("Generating image (Stability AI, engine=%s, %dx%d)...", engine, width, height)
+    resp = requests.post(STABILITY_V1.format(engine=engine), headers=headers, json=body, timeout=120)
     if resp.status_code == 200:
         return Image.open(io.BytesIO(resp.content))
-    # Error handling
     try:
         err = resp.json()
         msg = err.get("message", err.get("name", resp.text[:200]))
     except Exception:
         msg = resp.text[:200]
-    raise RuntimeError(f"Stability AI error ({resp.status_code}): {msg}")
+    hint = ""
+    if resp.status_code in (410, 503):
+        hint = " -> Stability image API unavailable (retired); use --image-provider openai (default)."
+    elif resp.status_code in (401, 403):
+        hint = " -> check STABILITY_API_KEY / --image-key."
+    elif resp.status_code == 402:
+        hint = " -> out of Stability credits."
+    raise RuntimeError(f"Stability AI error ({resp.status_code}): {msg}{hint}")
 
 
 # ---------------------------------------------------------------------------
-# OpenAI DALL-E (needs OpenAI key)
+# OpenAI image generation (gpt-image-1 default, dall-e-3 also accepted; needs OpenAI key)
 # ---------------------------------------------------------------------------
-def _generate_openai(prompt: str, model: str, api_key: str) -> Image.Image:
-    """Generate an image using OpenAI's DALL-E API. Returns a PIL Image."""
-    from openai import OpenAI
+# Sizes each model family accepts: (square, landscape, portrait)
+OPENAI_SIZES = {"gpt-image": ("1024x1024", "1536x1024", "1024x1536"),
+                "dall-e": ("1024x1024", "1792x1024", "1024x1792")}
+
+
+def _openai_size(model: str, size: tuple[int, int] | None) -> str:
+    """Pick the supported OpenAI size whose orientation matches the target ad size."""
+    square, landscape, portrait = OPENAI_SIZES["dall-e" if model.startswith("dall-e") else "gpt-image"]
+    if not size:
+        return square
+    ratio = size[0] / size[1]
+    return landscape if ratio > 1.2 else portrait if ratio < 0.83 else square
+
+
+def _generate_openai(prompt: str, model: str, api_key: str,
+                     size: tuple[int, int] | None = None) -> Image.Image:
+    """Generate an image with OpenAI's Images API. Returns a PIL Image.
+
+    `response_format` is not sent: newer models reject it and always return base64,
+    so both base64 and URL responses are handled.
+    """
+    from openai import NotFoundError, OpenAI, PermissionDeniedError, RateLimitError
     client = OpenAI(api_key=api_key)
-    log.info("Generating image (model=%s)...", model)
-    response = client.images.generate(model=model, prompt=prompt, n=1, size="1024x1024",
-                                      response_format="url")
-    image_url = response.data[0].url
-    img_bytes = requests.get(image_url, timeout=60).content
-    return Image.open(io.BytesIO(img_bytes))
+    api_size = _openai_size(model, size)
+    log.info("Generating image (OpenAI, model=%s, %s)...", model, api_size)
+    try:
+        response = client.images.generate(model=model, prompt=prompt[:4000], n=1, size=api_size)
+    except (PermissionDeniedError, NotFoundError) as exc:
+        # gpt-image models need a verified OpenAI organisation; fall back to dall-e-3
+        if model.startswith("dall-e"):
+            raise
+        log.warning("%s not available for this key (%s); falling back to dall-e-3", model, str(exc)[:120])
+        return _generate_openai(prompt, "dall-e-3", api_key, size)
+    except RateLimitError as exc:
+        msg = str(exc)
+        if "credit" in msg.lower() or "quota" in msg.lower():
+            raise RuntimeError("OpenAI account has no credits/quota left (HTTP 429). Add credits at "
+                               "platform.openai.com -> Settings -> Billing, or use another "
+                               "--image-provider.") from None
+        raise
+    item = response.data[0]
+    if getattr(item, "b64_json", None):
+        return Image.open(io.BytesIO(base64.b64decode(item.b64_json)))
+    if getattr(item, "url", None):
+        return Image.open(io.BytesIO(requests.get(item.url, timeout=60).content))
+    raise RuntimeError("OpenAI returned no image data")
 
 
 # ---------------------------------------------------------------------------
@@ -86,13 +144,16 @@ def _generate_huggingface(prompt: str, model: str, hf_token: str,
 # Public API
 # ---------------------------------------------------------------------------
 def generate_image(prompt: str, model: str, api_key: str,
-                   image_provider: str = "stability",
-                   retries: int = 3) -> Image.Image:
-    """Generate one image using the chosen provider. Returns a PIL Image."""
+                   image_provider: str = "openai",
+                   retries: int = 3, size: tuple[int, int] | None = None) -> Image.Image:
+    """Generate one image using the chosen provider. Returns a PIL Image.
+
+    `size` is the final ad size; Stability uses it to pick the closest supported aspect ratio.
+    """
     if image_provider == "stability":
-        return _generate_stability(prompt, model, api_key)
+        return _generate_stability(prompt, model, api_key, size)
     elif image_provider == "openai":
-        return _generate_openai(prompt, model, api_key)
+        return _generate_openai(prompt, model, api_key, size)
     elif image_provider == "huggingface":
         return _generate_huggingface(prompt, model, api_key, retries)
     else:
@@ -100,8 +161,9 @@ def generate_image(prompt: str, model: str, api_key: str,
 
 
 def generate_variants(prompt: str, model: str, api_key: str,
-                      image_provider: str = "stability",
-                      count: int = 1, retries: int = 3) -> list[Image.Image]:
+                      image_provider: str = "openai",
+                      count: int = 1, retries: int = 3,
+                      size: tuple[int, int] | None = None) -> list[Image.Image]:
     """Generate `count` candidate images."""
-    return [generate_image(prompt, model, api_key, image_provider, retries)
+    return [generate_image(prompt, model, api_key, image_provider, retries, size)
             for _ in range(count)]

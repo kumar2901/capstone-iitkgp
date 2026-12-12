@@ -1,3 +1,4 @@
+"""Text stage: summarise patient notes / prescriptions into structured medical facts (text LLM)."""
 import logging
 from langchain_core.output_parsers import StrOutputParser
 from prompts import EXTRACT_MEDICAL_PROMPT

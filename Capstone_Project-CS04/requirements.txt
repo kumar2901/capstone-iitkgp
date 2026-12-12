@@ -8,6 +8,10 @@ langchain-huggingface
 ollama
 # Image loading
 Pillow
+# DICOM reading and OpenCV contrast enhancement (CLAHE)
+pydicom
+numpy
+opencv-python-headless
 # Schemas / validation
 pydantic>=2
 # Tests (dev only, not submitted)
