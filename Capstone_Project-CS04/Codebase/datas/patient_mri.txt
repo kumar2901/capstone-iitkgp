@@ -1,0 +1,36 @@
+PATIENT RECORD — BRAIN MRI EVALUATION
+
+Demographics: 47-year-old male, right-handed, non-smoker
+Referral Date: 2026-12-02
+
+Chief Complaint: Progressive headaches for 6 weeks, new-onset visual disturbance.
+
+History of Present Illness:
+Patient describes gradually worsening bifrontal headaches over 6 weeks, now daily, worse in the morning.
+Associated nausea without vomiting. New onset left homonymous hemianopia noticed 2 weeks ago
+(bumping into objects on the left side). No seizures, weakness, numbness, speech changes, or personality changes.
+No history of head trauma.
+
+Past Medical History: Unremarkable. No prior neurological conditions.
+Medications: Acetaminophen 1000mg PRN for headaches (providing minimal relief).
+Allergies: NKDA.
+Family History: Father had glioblastoma at age 65.
+
+Neurological Exam:
+- Mental status: Alert, oriented x3, normal cognition.
+- Cranial nerves: Left homonymous hemianopia on confrontation testing. Otherwise intact.
+- Motor: 5/5 strength all extremities.
+- Sensory: Intact to light touch, pinprick, proprioception.
+- Reflexes: 2+ symmetric, downgoing plantars.
+- Coordination: Normal finger-to-nose and heel-to-shin.
+- Gait: Normal.
+
+Lab Results:
+- CBC: Within normal limits
+- BMP: Within normal limits
+- Coagulation: Normal PT/INR
+
+Imaging: Brain MRI with and without contrast ordered (see attached image).
+
+Assessment: Right parieto-occipital lesion suspected based on left hemianopia. Differential includes primary brain tumor, metastatic disease, abscess, or demyelinating lesion. Family history of glioblastoma is concerning.
+Plan: MRI brain with contrast. Neurosurgery consultation. Ophthalmology formal visual field testing. Dexamethasone 4mg Q6H if significant edema on imaging.

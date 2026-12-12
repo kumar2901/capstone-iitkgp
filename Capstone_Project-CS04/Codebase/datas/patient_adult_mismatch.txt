@@ -1,0 +1,39 @@
+PATIENT RECORD — COMMUNITY-ACQUIRED PNEUMONIA
+
+Demographics: 62-year-old female, non-smoker, BMI 26.2
+Admission Date: 2026-11-28
+
+Chief Complaint: Productive cough with yellowish sputum for 5 days, fever, shortness of breath.
+
+History of Present Illness:
+Patient reports worsening cough over the past 5 days with yellow-green sputum production.
+Fever up to 102.4F (39.1C) for 3 days. Progressive dyspnea on exertion, now at rest.
+Mild right-sided pleuritic chest pain. No hemoptysis. No recent travel or sick contacts.
+
+Past Medical History: Hypertension (controlled), Type 2 Diabetes (HbA1c 7.2%), Osteoarthritis.
+Medications: Lisinopril 10mg daily, Metformin 1000mg BID, Ibuprofen PRN.
+Allergies: Penicillin (rash).
+
+Vital Signs:
+- Temperature: 102.4F (39.1C)
+- Heart Rate: 108 bpm
+- Blood Pressure: 128/82 mmHg
+- Respiratory Rate: 24 breaths/min
+- SpO2: 92% on room air
+
+Physical Exam:
+- Lungs: Decreased breath sounds and dullness to percussion at right lower lobe. Crackles (rales) on auscultation.
+- Heart: Tachycardic, regular rhythm, no murmurs.
+- Abdomen: Soft, non-tender.
+
+Lab Results:
+- WBC: 15,800/uL (elevated, left shift)
+- CRP: 142 mg/L (elevated)
+- Procalcitonin: 1.8 ng/mL (elevated, suggests bacterial infection)
+- Blood cultures: Pending
+- Sputum culture: Pending
+
+Imaging: Chest X-ray ordered (see attached image).
+
+Assessment: Community-acquired pneumonia, likely bacterial, right lower lobe.
+Plan: Start Amoxicillin-Clavulanate 875/125mg BID (penicillin allergy is mild rash, not anaphylaxis — discussed with patient). Supplemental O2 to maintain SpO2 >94%. Blood and sputum cultures. Repeat CXR in 48-72 hours if no improvement.
