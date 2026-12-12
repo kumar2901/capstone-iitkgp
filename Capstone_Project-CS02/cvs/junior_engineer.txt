@@ -1,0 +1,39 @@
+Lacky Gupta
+luckykumar.43@test.com | Mobile +919911223344
+
+Summary
+    Backend Developer with 2+ year of experience in Java and Spring Boot, specializing in REST API
+    development, JWT authentication, and database integration. Experienced in building backend solutions
+    for OTT, Student Management, and Hotel Management applications. Familiar with Angular, HTML,
+    CSS, and JavaScript for frontend integration.
+
+Work Experience
+Freelance Backend Developer Jun 2024 - Present
+- Developed REST APIs using Java, Spring Boot, and MySQL.
+- Implemented JWT-based authentication and database integration.
+- Performed API testing and documentation using Postman and Swagger.
+- Assisted in frontend integration using Angular, HTML, CSS, and JavaScript.
+
+Projects
+OTT Streaming Platform
+    - Developed APIs for user authentication, subscriptions, and content management.
+    - Integrated payment gateway services and supported application maintenance.
+Student Management System
+    - Built APIs for student registration, attendance, and course management.
+    - Implemented CRUD operations and database integration using MySQL.
+Hotel Management System
+    - Developed APIs for room booking, reservations, and customer management.
+    - Maintained API documentation and database operations.
+
+Education
+    - Master of Computer Applications (MCA), Chandigarh University -2023
+    - Bachelor of Computer Applications (BCA), Institute of Technical Education and Research -2020
+
+Skills
+ - Languages: Java, SQL
+ - Frameworks: Spring Boot
+ - Frontend: Angular, HTML, CSS, JavaScript
+ - Backend: REST APIs, JSON, JWT Authentication
+ - Databases: MySQL, Oracle (Basic)
+ - Architecture: Layered Architecture,  Microservices
+ - Tools: Git, GitHub, Maven, Postman, Swagger, Firebase

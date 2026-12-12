@@ -1,0 +1,36 @@
+Staff Software Engineer — Consumer Electronics & Services (CES), Walmart Global Tech
+
+About the Role
+We are looking for a Staff Software Engineer to join our Consumer Electronics & Services team at Walmart Global Tech. You will design, build and operate high-throughput backend systems that power millions of transactions daily across Walmart's e-commerce and in-store platforms.
+
+Responsibilities
+- Design and implement scalable microservices using Java and Spring Boot
+- Build event-driven architectures with Kafka for real-time data processing
+- Develop and maintain RESTful APIs serving high-traffic consumer applications
+- Lead technical design reviews and mentor senior and mid-level engineers
+- Drive CI/CD best practices and production reliability (SLOs, incident response)
+- Collaborate with product, design and cross-functional teams to deliver features
+- Containerise and deploy services on Kubernetes with Helm charts
+- Implement monitoring and observability using Prometheus and Splunk
+- Write comprehensive unit and integration tests (JUnit, Mockito)
+- Optimise system performance: JVM tuning, caching strategies, database query optimization
+
+Minimum Qualifications
+- 8+ years of software engineering experience
+- Strong proficiency in Java and Spring Boot
+- Experience with Kafka or similar messaging systems
+- Experience with Docker, Kubernetes and Helm
+- Experience with at least one cloud platform (Azure, AWS or GCP)
+- Experience with NoSQL databases (Cosmos DB, MongoDB, DynamoDB) and Redis
+- Strong understanding of microservices architecture and RESTful API design
+- Experience with CI/CD pipelines and DevOps practices
+- Familiarity with monitoring tools (Prometheus, Splunk, Grafana)
+- BS/MS in Computer Science or equivalent
+
+Preferred Qualifications
+- Experience with AI/ML and LLMs (LangChain, RAG, prompt engineering)
+- Experience with Spark or other big data processing frameworks
+- Contributions to open-source projects
+- Cloud certifications (Azure, AWS)
+
+Keywords: Java, Spring Boot, Kafka, microservices, REST, Docker, Kubernetes, Helm, Azure, CI/CD, Prometheus, Splunk, JUnit, Mockito, NoSQL, Redis, AI/ML, LLMs

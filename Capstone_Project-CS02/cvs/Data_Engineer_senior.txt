@@ -1,0 +1,53 @@
+Madhukar Shyam
+ email madhukar.43@test.com | Mobile +919988776655
+Education
+ - C.V Raman College Of EngineeringBhubaneswar, B.Tech: Electronics And Telecommunication Engineering 
+
+Technical Skills
+ - Languages: Python, Sql
+ - Big Data & Processing: Pyspark, Spark, Delta Lake
+ - Cloud Platforms: A WS (S3, Glue, Lambda), Azure Functions, Google Cloud Storage
+ - Data W arehousing & Platforms: Snowflake, BigQuery, Databricks
+ - Libraries: pandas, snowpark, NumPy, Matplotlib
+ - Data Engineering T ools: Informatica BDM
+ - Workflow Orchestration: Airflow, Tidal
+ - API & Integration: REST API
+ - AI / GenAI & Agentic Systems:OpenAI, GenAI, Agentic AI(AI-driven Data Pipelines & Reconciliation
+ - API & Integration: REST API
+ - Visualization & Apps: Streamlit
+
+
+Experience
+Deloitte USI Hybrid - Bangalore
+Senior Data Engineer Feb 2025 - Present
+     - Designed and implemented anAI-driven data migration and reconciliation frameworkin Snowflake, enabling seamless transfer and validation of large-scale enterprise datasets.
+     - Built anautomated data validation pipeline leveraging Cortex AI, reducing manual effort by 70% and improving processing efficiency.
+     - Engineered reusabledata quality and reconciliation modulesto detect mismatches, duplicates, and inconsistencies across multiple data sources.
+     - Developed intelligent reconciliation toolensuring 99%+ data accuracy, improving trust and reliability in migrated datasets.
+     - Eliminatedmanual reconciliation tasksthrough automation, achieving40% annual operational cost savings.
+     - Designed and implemented anevent-driven data ingestion frameworkusingAzure F unctions and Cosmos DB, enablingreal-time and near real-time data processing.
+
+Accenture India Pvt LtdHybrid - Bangalore
+Data Engineer Nov 2021 - Feb 2025
+    - Designed and developed scalable ETL pipelinesusingPySpark, Python, and A WS Glueto handle high-volume data ingestion and transformationacross multiple data sources.
+    - Executedend-to-end data migration from on-premises systems to A WS cloud, improvingscalability , performance, and system reliability.
+    - Automated and orchestrated workflows using theTidal scheduler, reducingmanual intervention by 30%and ensuring timely job execution.
+    - Optimized ETL jobs throughperformance tuning, efficient partitioning, and resource management, achieving25% reduction in processing time and cost.
+    - Collaborated withcross-functional teamsto gather requirements and deliverrobust, production-ready data solutions.
+    - Designed and implemented S3-based data transfer pipelinesto enablesecure, reliable, and scalable data movementacross distributed systems.
+
+Cognizant T echnology SolutionsWork From Home - Pune
+Jr. Data Engineer Feb 2019 - Nov 2021
+    - Designed and developed robust ETL pipelines using Informatica BDMto support data ingestion and transformation for anenterprise-scale data lake architecture.
+    - Builtdynamic and reusable mappingsto handlecomplex transformationsacross multiple heterogeneous data sources, improving flexibility and scalability.
+    - Engineered an Audit Batch Control F rameworkforend-to-end data validation, ensuring data correctness, completeness, and traceabilityacross all pipeline stages.
+    - OptimizedBigQuery queriesusingpartitioning, clustering, and efficient query design, achieving20% reduction in query cost and improved performance.
+
+Certifications
+    - PySpark & A WS: Master Big Data with PySpark and A WS, Udemy.
+    - Databricks Accredited Lakehouse fundamentals, Databricks.
+    - ETL Processing on Google Cloud Using Dataflow and BigQuery , Coursera Learner.
+
+Awards
+    - Top Performer Award,COGNIZANT TECHNOLOGY SOLUTIONS, 05/01/20.
+    - FY24 A TCI NA Pinnacle Award Winner, Accenture India Private Limited, 01/01/24.
