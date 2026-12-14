@@ -79,6 +79,7 @@ reasoning and generates the response. This is called **vision-language chaining*
 Capstone_Project-CS04/
   README.md  requirements.txt  IMPLEMENTATION_GUIDE.md  .gitignore
   tests/                      # not submitted
+  data/                       # all input files (images + patient notes); ../data/<file> from Codebase/
   Codebase/
     main.py            # CLI entry: argparse + orchestration
     config.py          # provider/model defaults, key resolution
@@ -628,20 +629,86 @@ if len(history) > MAX_HISTORY_TURNS * 2:  # each turn = user + assistant
 
 ---
 
+## Phase 9 — Brief alignment upgrades (BiomedCLIP, BioBERT, entities, fusion, evaluation)
+
+The project brief names BiomedCLIP/MedCLIP for images, Sentence Transformers (BioBERT/ClinicalBERT) for notes,
+entity extraction, cross-modal fusion, evidence-based answers, adaptive follow-up and dynamic triage. Phase 9 adds
+them on top of phases 1–8. Files: `schemas.py`, `text_processor.py`, `note_index.py`, `image_tagger.py`,
+`fusion.py`, `evaluate.py` (new or rewritten); `prompts.py`, `conversation.py`, `main.py`, `triage.py` (updated).
+
+### 9.1 Structured entities (`schemas.py`, `text_processor.py`)
+Concept: ask the LLM for JSON that matches a Pydantic schema, validate, retry with the validation error as the hint,
+then **normalise in code** so the LLM cannot change safety-relevant facts.
+```python
+parser = PydanticOutputParser(pydantic_object=MedicalEntities)
+raw = (EXTRACT_ENTITIES_PROMPT | llm | StrOutputParser()).invoke({..., "error_hint": hint})
+entities = normalise(parser.parse(_strip_fences(raw)), notes)
+# normalise(): 'BID' -> 'twice daily'; vitals replaced by triage.parse_vitals(); lab flag kept only if the
+# notes write it on that test's line (grounded_flag); a list 'plan' is joined (schema validator join_text)
+```
+
+### 9.2 Semantic search over notes (`note_index.py`)
+Concept: split notes into numbered snippets `[N1]..`, embed them with a BioBERT sentence model, retrieve the top-k
+per question by cosine similarity. Lexical TF-IDF is the fallback and is also used for **attribution** (matching an
+answer sentence to the snippet it restates), because restated facts share words with their source.
+```python
+model = SentenceTransformer("pritamdeka/BioBERT-mnli-snli-scinli-scitail-mednli-stsb")
+M = model.encode([s.text for s in snippets], normalize_embeddings=True)
+q = model.encode([question], normalize_embeddings=True)[0]
+top = (M @ q).argsort()[::-1][:k]          # unit vectors -> dot product = cosine
+```
+
+### 9.3 BiomedCLIP zero-shot tags (`image_tagger.py`)
+Concept: CLIP embeds the image and text labels in one space; softmax over similarities ranks the labels.
+```python
+model, preprocess = open_clip.create_model_from_pretrained("hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224")
+tok = open_clip.get_tokenizer(same_name)
+img = model.encode_image(preprocess(image).unsqueeze(0)); txt = model.encode_text(tok(prompts, context_length=256))
+probs = (model.logit_scale.exp() * norm(img) @ norm(txt).T).softmax(-1)
+```
+Lesson learned: multi-class labels confused pediatric pneumonia with cardiomegaly, so the cross-check asks a binary
+question driven by the notes: "finding named in the notes" vs "normal" (`verify_finding`).
+
+### 9.4 Fusion, routing, citations, follow-up (`fusion.py`, `prompts.py`, `conversation.py`)
+- `cross_check()`: AGREE / CONFLICT / UNCERTAIN lines for modality, finding and age (age < 0.60 = UNCERTAIN).
+- `classify_question()`: text / image / multimodal → one prompt template each (`QUERY_INSTRUCTIONS`).
+- Evidence blocks carry tags `[IMG] [IMG-Q] [TAG] [N#] [TRIAGE] [CHECK]`; `extract_citations()` checks them.
+- `follow_up()`: if the model gives no "Follow-up:" line, ask for the next missing detail (`missing_info()`).
+- `add <details>`: appended after `triage.ADDED_MARKER`; newer vitals override older ones → dynamic triage.
+
+### 9.5 Offline evaluation (`evaluate.py`, `python main.py --evaluate`)
+Gold labels for the sample files: identifiers, triage levels, 18 paraphrased retrieval questions, attribution
+sentences, image modality/finding and image–notes pairs. Measured: de-id 12/12, triage 5/5, retrieval hit@4
+BioBERT 94% vs TF-IDF 39%, BiomedCLIP modality 4/4, finding verdicts 3/5.
+
+### 9.6 Models download (first run)
+`pip install torch open_clip_torch sentence-transformers`; weights (~1.2 GB) download from the Hugging Face Hub.
+Behind a corporate proxy set `HF_ENDPOINT` to the organisation's Hugging Face mirror.
+
+---
+
 ## Final checklist before zipping
-- [ ] `Codebase/` has only `.py` + `execution.txt`; no images, patient data, output, keys
+- [ ] Graded zip: `Codebase/` has only `.py` + `execution.txt` (no sub-directories); no images, patient data, output, keys
 - [ ] Medical disclaimer in every conversation start and mentioned in report
 - [ ] Docstring/comment on every function
 - [ ] `python main.py ...` works from `Codebase/` in a clean venv
-- [ ] Two distinct LLMs in default run (Groq text + Ollama llava vision)
-- [ ] `Report/` holds the PDF (≤3 pages, 12pt), matching the code
+- [ ] Two distinct LLMs in default run (Ollama llama3.2:3b text + Ollama llava vision)
+- [ ] `Report/` holds only `Report.pdf` (≤3 pages, Times New Roman 12, 1.5 spacing, text only), matching the code
 - [ ] Folder named `Capstone_Project-CS04`
+
+Two zips (no tests, `.venv` or `.docx`): `Capstone_Project-CS04.zip` (submission: code, execution.txt,
+Report.pdf; no data, rule 6c) and `Capstone_Project-CS04_with_docs.zip` (same plus README.md, IMPLEMENTATION_GUIDE.md
+and `data/` with the 9 sample files, parallel to `Codebase/`; run paths are `../data/<file>`).
 
 ```bash
 cd "/Users/r0s0f08/Downloads/Capstone Projects"
-STAGE=$(mktemp -d) && mkdir "$STAGE/Capstone_Project-CS04"
-rsync -a --exclude data --exclude output --exclude __pycache__ --exclude .DS_Store \
-  Capstone_Project-CS04/Codebase Capstone_Project-CS04/Report "$STAGE/Capstone_Project-CS04/"
-(cd "$STAGE" && zip -r ~/Desktop/Capstone_Project-CS04.zip Capstone_Project-CS04)
-unzip -l ~/Desktop/Capstone_Project-CS04.zip
+rm -f ~/Desktop/Capstone_Project-CS04.zip ~/Desktop/Capstone_Project-CS04_with_docs.zip
+STAGE=$(mktemp -d) && P="$STAGE/Capstone_Project-CS04" && mkdir -p "$P/Codebase" "$P/Report"
+cp Capstone_Project-CS04/Codebase/*.py Capstone_Project-CS04/Codebase/execution.txt "$P/Codebase/"
+cp Capstone_Project-CS04/Report/Report.pdf "$P/Report/"
+(cd "$STAGE" && zip -rq ~/Desktop/Capstone_Project-CS04.zip Capstone_Project-CS04)
+cp Capstone_Project-CS04/README.md Capstone_Project-CS04/IMPLEMENTATION_GUIDE.md "$P/"
+cp -R Capstone_Project-CS04/data "$P/"
+(cd "$STAGE" && zip -rq ~/Desktop/Capstone_Project-CS04_with_docs.zip Capstone_Project-CS04)
+unzip -l ~/Desktop/Capstone_Project-CS04.zip; unzip -l ~/Desktop/Capstone_Project-CS04_with_docs.zip
 ```
