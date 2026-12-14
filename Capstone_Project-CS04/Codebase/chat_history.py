@@ -32,10 +32,12 @@ class ChatHistory:
                 lines.append(f"\n🤖 Assistant: {m['content']}")
         return "\n".join(lines)
 
-    def save(self, path: str) -> None:
-        """Write the conversation to a JSON file (creates parent folders)."""
+    def save(self, path: str, meta: dict | None = None) -> None:
+        """Write the conversation (and optional session metadata: triage, tags, entities,
+        per-turn evidence) to a JSON file; creates parent folders. Contains de-identified text only."""
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        Path(path).write_text(json.dumps(self.messages, indent=2, ensure_ascii=False))
+        data = {"session": meta or {}, "messages": self.messages}
+        Path(path).write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
     def __len__(self) -> int:
         """Number of stored messages."""

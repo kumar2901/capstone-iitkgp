@@ -20,6 +20,37 @@ DEFAULT_VISION_MODELS = {
     "openai": "gpt-4o",             # vision-capable (text uses gpt-4o-mini -> 2 distinct LLMs)
 }
 
+# Specialised local models (Hugging Face Hub; downloaded once, run on CPU). Both are optional:
+# without torch/open_clip/sentence-transformers the assistant falls back to the vision LLM only
+# and to lexical TF-IDF retrieval. Behind a corporate proxy set HF_ENDPOINT to your HF mirror.
+BIOMEDCLIP_MODEL = "hf-hub:microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224"
+NOTE_ENCODER_MODEL = "pritamdeka/BioBERT-mnli-snli-scinli-scitail-mednli-stsb"
+TAGGER_MODES = ["auto", "biomedclip", "none"]       # auto = use BiomedCLIP if it loads
+ENCODER_MODES = ["auto", "biobert", "lexical"]      # auto = BioBERT if it loads, else TF-IDF
+DEFAULT_TOP_K = 4                                   # note snippets retrieved per question
+# Hub repos the two local models need (BiomedCLIP also loads its PubMedBERT tokenizer)
+HF_REPOS = ["microsoft/BiomedCLIP-PubMedBERT_256-vit_base_patch16_224",
+            "microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract", NOTE_ENCODER_MODEL]
+
+
+def prefer_cached_models() -> bool:
+    """Use the Hugging Face cache without network checks once every model is downloaded.
+
+    Even with cached weights, the Hub client sends HEAD requests to huggingface.co to look for
+    updates; on a blocked/slow network each one times out (~1 min of retries) before falling back
+    to the cache. If all repos are cached and the user has not set HF_HUB_OFFLINE, offline mode
+    is switched on. Must run before any huggingface_hub import. Returns True if offline was set.
+    """
+    if "HF_HUB_OFFLINE" in os.environ:          # explicit user choice wins (0 = always check online)
+        return False
+    hub = os.environ.get("HF_HUB_CACHE") or os.path.join(
+        os.environ.get("HF_HOME", os.path.expanduser("~/.cache/huggingface")), "hub")
+    cached = all(os.path.isdir(os.path.join(hub, "models--" + repo.replace("/", "--"), "snapshots"))
+                 for repo in HF_REPOS)
+    if cached:
+        os.environ["HF_HUB_OFFLINE"] = "1"
+    return cached
+
 MEDICAL_DISCLAIMER = (
     "⚕️ DISCLAIMER: This is an AI tool for educational purposes only. "
     "It does NOT provide medical diagnosis. Always consult a qualified healthcare professional."

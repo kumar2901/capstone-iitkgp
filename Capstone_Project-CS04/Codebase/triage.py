@@ -14,6 +14,7 @@ import re
 from dataclasses import dataclass, field
 
 EMERGENCY, PRIORITY, ROUTINE = "EMERGENCY", "PRIORITY", "ROUTINE"
+ADDED_MARKER = "Additional information (reported in chat):"   # prefix of details added with 'add'
 ADVICE = {
     EMERGENCY: "seek emergency care now (call the local emergency number)",
     PRIORITY: "needs review by a clinician today",
@@ -85,6 +86,22 @@ def _number(pattern: str, text: str) -> float | None:
 
 
 def parse_vitals(text: str) -> Vitals:
+    """Vital signs from the notes; details added later in the chat ('add ...', appended after
+    ADDED_MARKER) override the earlier values, so a new SpO2 replaces the one in the notes."""
+    base, *added = text.split(ADDED_MARKER)
+    v = _parse_vitals_block(base)
+    for block in added:
+        newer = _parse_vitals_block(block)
+        for name, value in vars(newer).items():
+            if name == "on_oxygen":
+                if newer.spo2 is not None:        # air/oxygen belongs to the newly reported SpO2
+                    v.on_oxygen = value
+            elif value is not None:
+                setattr(v, name, value)
+    return v
+
+
+def _parse_vitals_block(text: str) -> Vitals:
     """Pull age and vital signs out of free-text notes (formats used in typical clinical notes)."""
     v = Vitals()
     age = _number(r"\b(\d{1,3})(?:\+)?[- ](?:years?|yrs?|y)[- ]?old", text)
